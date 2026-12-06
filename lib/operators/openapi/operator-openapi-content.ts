@@ -124,6 +124,8 @@ export const contentSchemas: Record<string, unknown> = {
       id: str, slug: str, title: str, description: str, locale: { type: "string", enum: ["en", "vi"] },
       weekNumber: { type: ["integer", "null"] }, durationSec: int, priceCents: int, currency: str,
       thumbnailUrl: { type: ["string", "null"] }, publishedAt: { type: ["string", "null"], format: "date-time" }, hasTranscript: { type: "boolean" },
+      speaker: { type: ["string", "null"], description: "From the description's \"Diễn giả: <name> · YYYY-MM-DD\" line" },
+      recordedOn: { type: ["string", "null"], format: "date", description: "Recording date from the same line" },
       status: videoStatus, streamUid: { type: ["string", "null"] }, polarProductId: { type: ["string", "null"] }, updatedAt: { type: "string", format: "date-time" },
     },
   },

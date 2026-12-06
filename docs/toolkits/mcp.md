@@ -292,7 +292,8 @@ Tools over `/api/courses/*` (not `/api/v1`). The admin tools need `mcp:write` an
 
 | Tool | Route |
 |---|---|
-| `course_list_videos` | `GET /api/courses/videos` (public, `mcp:read`) |
+| `course_list_videos` | `GET /api/courses/videos` (public, `mcp:read`). `compact: true` drops descriptions and prices and adds `nextWeekNumber`. |
+| `course_find_recordings` | `GET /api/courses/videos`, filtered: for each recording date (`YYYY-MM-DD`) the published video or `null`, plus `nextWeekNumber` (public, `mcp:read`) |
 | `course_create_upload` | `POST /api/courses/uploads`: signed-only Stream upload, returns `streamUid` and a one-time tus `uploadUrl`. Send the file with `nlb courses put <file> <uploadUrl>`. |
 | `course_get_upload` | `GET /api/courses/uploads/{uid}`: processing state, `durationSec`, `requireSignedUrls` |
 | `course_create_video` · `course_update_video` | `POST /api/courses/videos` · `PATCH /api/courses/videos/{slug}` |

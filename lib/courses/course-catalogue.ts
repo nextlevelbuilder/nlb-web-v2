@@ -1,4 +1,7 @@
+import { speakerOf } from "./course-video-meta";
 import type { PublicCourseVideo } from "./course-video-service";
+
+export { speakerOf };
 
 /** Search, sort, filter and pagination of the /courses catalogue, driven by `?q=&sort=&speaker=&transcript=1&page=`. */
 
@@ -53,12 +56,6 @@ export function catalogueSearch(query: CatalogueQuery, page = query.page): strin
   if (page > 1) params.set("page", String(page));
   const qs = params.toString();
   return qs ? `?${qs}` : "";
-}
-
-/** Speaker from the description's last line, "Diễn giả: <name> · YYYY-MM-DD" (or "Speaker: …"). */
-export function speakerOf(description: string): string | null {
-  const match = /(?:Diễn giả|Speakers?)\s*:\s*([^·\n]+?)\s*(?:·|$)/imu.exec(description);
-  return match ? match[1].trim() : null;
 }
 
 /** Lowercase without Vietnamese diacritics, so "cong ty" finds "công ty". */
