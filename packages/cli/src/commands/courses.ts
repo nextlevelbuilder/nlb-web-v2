@@ -373,7 +373,7 @@ export function registerCourseCommands(program: Command, deps: CourseCommandDeps
         else console.log(pc.yellow(`  ${r.date} pending  ${r.suggestedWeek !== null ? `week #${r.suggestedWeek}` : "week ? (older than the newest published)"}  ${files}`));
       }
       const pending = result.filter((r) => !r.published).length;
-      console.log(pending ? pc.cyan(`${pending} pending. Suggested weeks count only recorded sessions; ask whether a session without a recording should keep its number. ${config.apiUrl}/courses`) : pc.green("Nothing pending."));
+      console.log(pending ? pc.cyan(`${pending} pending. Suggested weeks count only recorded sessions; a session without a recording takes no number. ${config.apiUrl}/courses`) : pc.green("Nothing pending."));
       return undefined;
     });
   });

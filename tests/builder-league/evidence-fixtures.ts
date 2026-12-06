@@ -93,8 +93,8 @@ export async function seedMembers(db: AppDb): Promise<void> {
     ),
     db.insert(builderPilotMembers).values(["alice", "bob", "carol"].map((userId) => ({ userId, addedBy: "admin" }))),
     db.insert(builderProjects).values([
-      { id: "p-alice", ownerUserId: "alice", name: "Alice app", slug: "alice-app" },
-      { id: "p-alice-2", ownerUserId: "alice", name: "Alice tool", slug: "alice-tool" },
+      { id: "p-alice", ownerUserId: "alice", name: "Alice app", slug: "alice-app", createdAt: new Date(TEST_NOW.getTime() - 2 * 86_400_000) },
+      { id: "p-alice-2", ownerUserId: "alice", name: "Alice tool", slug: "alice-tool", createdAt: new Date(TEST_NOW.getTime() - 86_400_000) },
       { id: "p-bob", ownerUserId: "bob", name: "Bob app", slug: "bob-app" },
       { id: "p-admin", ownerUserId: "admin", name: "Admin app", slug: "admin-app" },
     ]),
