@@ -1,5 +1,5 @@
-import { readFileSync, statSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { Command } from "commander";
 import pc from "picocolors";
 import { resolveConfig } from "../config.js";
@@ -8,11 +8,15 @@ import {
   CoursesApiError,
   NlbCoursesClient,
   dateFromRecordingName,
+  groupRecordings,
   nextWeekNumber,
+  recordedOnOf,
+  recordingStatuses,
   slugifyTitle,
   tusUpload,
   type CourseVideo,
   type CourseVideoInput,
+  type RecordingDraft,
   type StreamUploadStatus
 } from "../api/courses-client.js";
 import { sanitizeTerminalText as safe } from "../preview/ascii.js";
@@ -34,8 +38,11 @@ interface WaitOptions {
 }
 
 export interface PublishRecordingOptions extends BaseOptions, WaitOptions {
-  title: string;
-  speaker: string;
+  title?: string;
+  speaker?: string;
+  draft?: string;
+  transcriptFile?: string;
+  transcriptSource?: string;
   description?: string;
   descriptionFile?: string;
   week?: string;
@@ -128,39 +135,64 @@ export async function publishRecordingCommand(file: string, opts: PublishRecordi
   await run(opts, async () => {
     const { config, client } = clientFor(opts, deps);
     const sizeBytes = statSync(file).size;
+    // A prepared draft.json (from `npm run courses:prepare`) fills whatever the flags leave out.
+    const draft: RecordingDraft = opts.draft ? (JSON.parse(readFileSync(opts.draft, "utf8")) as RecordingDraft) : {};
+    const topicInput = opts.title ?? draft.topic ?? draft.title;
+    const speaker = (opts.speaker ?? draft.speaker ?? "").trim();
+    if (!topicInput?.trim()) throw new Error("Pass --title (or --draft with a topic)");
+    if (!speaker) throw new Error("Pass --speaker (or --draft with a speaker)");
+    if (opts.transcriptFile && !existsSync(opts.transcriptFile)) throw new Error(`Transcript file not found: ${opts.transcriptFile}`);
     const published = await client.listVideos();
-    const week = opts.week !== undefined ? parseIntOption(opts.week, "week", 0) : nextWeekNumber(published);
+    if (opts.week === undefined && draft.week === null) throw new Error("The draft has no week number (the session is older than the newest published one): pass --week");
+    const weekInput = opts.week ?? (draft.week !== undefined && draft.week !== null ? String(draft.week) : undefined);
+    const week = weekInput !== undefined ? parseIntOption(weekInput, "week", 0) : nextWeekNumber(published);
     const date = opts.date ?? dateFromRecordingName(file);
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Pass --date YYYY-MM-DD (or name the file record-YYMMDD.mp4)");
-    const topic = opts.title.trim().replace(/^NLB Weekly #\d+:\s*/i, "");
+    const topic = topicInput.trim().replace(/^NLB Weekly #\d+:\s*/i, "");
     const title = `NLB Weekly #${week}: ${topic}`;
     // Fail before a multi-GB upload rather than at publish.
     if (title.length > COURSE_VIDEO_TITLE_MAX) {
       throw new Error(`Title "${title}" is ${title.length} characters; the limit is ${COURSE_VIDEO_TITLE_MAX} (the Polar product name limit). Shorten --title to at most ${COURSE_VIDEO_TITLE_MAX - (title.length - topic.length)} characters.`);
     }
     const slug = opts.slug ?? slugifyTitle(title);
-    const summary = (opts.descriptionFile ? readFileSync(opts.descriptionFile, "utf8") : opts.description ?? "").trim();
-    if (!summary) throw new Error("Pass --description or --description-file with the session summary");
+    const summary = (opts.descriptionFile ? readFileSync(opts.descriptionFile, "utf8") : opts.description ?? draft.description ?? "").trim();
+    if (!summary) throw new Error("Pass --description, --description-file or --draft with the session summary");
     const input: CourseVideoInput = {
       slug,
       title,
-      description: `${summary}\n\nDiễn giả: ${opts.speaker.trim()} · ${date}`,
+      description: `${summary}\n\nDiễn giả: ${speaker} · ${date}`,
       locale: (opts.locale ?? "vi") as "en" | "vi",
       weekNumber: week,
       priceCents: parseIntOption(opts.price, "price", WEEKLY_PRICE_CENTS),
       currency: opts.currency ?? "usd",
       thumbnailUrl: null
     };
-    const streamName = `${week} - ${date} - ${opts.speaker.trim()} - ${topic}`.slice(0, 200);
+    const streamName = `${week} - ${date} - ${speaker} - ${topic}`.slice(0, 200);
+    const storeTranscript = async () => {
+      if (!opts.transcriptFile) return undefined;
+      // The prepared transcript is headed by a placeholder; store it under the final title.
+      const content = readFileSync(opts.transcriptFile, "utf8").replace(/^# .*\n/, `# ${title}\n`);
+      const saved = await client.setTranscript(slug, content, opts.transcriptSource ?? "gemini");
+      log(opts, pc.green(`✔ Transcript saved (${saved.totalChars} characters)`));
+      return saved.totalChars;
+    };
 
     const existing = published.find((v) => v.slug === slug);
     if (existing) {
       log(opts, pc.yellow(`Already published: ${config.apiUrl}/courses/${slug}`));
-      return { success: true, alreadyPublished: true, video: existing };
+      // A rerun still fills in a missing transcript.
+      const transcriptChars = !opts.dryRun && !existing.hasTranscript ? await storeTranscript() : undefined;
+      return { success: true, alreadyPublished: true, video: existing, ...(transcriptChars ? { transcriptChars } : {}) };
+    }
+    // Same session or week under another slug (e.g. a redrafted topic): publishing would create a second paid video.
+    const clash = published.find((v) => recordedOnOf(v) === date || v.weekNumber === week);
+    if (clash) {
+      throw new Error(`Week #${week} / ${date} is already published as ${clash.slug} (#${clash.weekNumber}, recorded ${recordedOnOf(clash) ?? "?"}). Edit that video instead (course_update_video), or pass --week/--date if this really is another session.`);
     }
     if (opts.dryRun) {
       log(opts, pc.cyan(`Dry run: would upload ${basename(file)} (${Math.round(sizeBytes / 1048576)} MiB) as "${streamName}" and publish:`));
       log(opts, `  ${title}\n  ${config.apiUrl}/courses/${slug} · ${(input.priceCents / 100).toFixed(2)} ${input.currency!.toUpperCase()}`);
+      if (opts.transcriptFile) log(opts, `  transcript: ${opts.transcriptFile} (${readFileSync(opts.transcriptFile, "utf8").length} characters)`);
       return { success: true, dryRun: true, streamName, video: input };
     }
 
@@ -185,7 +217,8 @@ export async function publishRecordingCommand(file: string, opts: PublishRecordi
     }
     const video = await client.publishVideo(slug);
     log(opts, pc.green(`✔ Published ${title}\n  ${config.apiUrl}/courses/${slug} · ${(video.priceCents / 100).toFixed(2)} ${video.currency.toUpperCase()}`));
-    return { success: true, streamUid, video };
+    const transcriptChars = await storeTranscript();
+    return { success: true, streamUid, video, ...(transcriptChars ? { transcriptChars } : {}) };
   });
 }
 
@@ -318,13 +351,43 @@ export function registerCourseCommands(program: Command, deps: CourseCommandDeps
     });
   });
 
+  withAuth(
+    courses
+      .command("pending")
+      .description("Compare a folder of record-YYMMDD[-NN].mp4 recordings with the catalogue: published, pending, suggested week")
+      .argument("<dir>", "Folder holding the recordings")
+  ).action(async (dir: string, opts: BaseOptions) => {
+    await run(opts, async () => {
+      const { config, client } = clientFor(opts, deps);
+      const statuses = recordingStatuses(groupRecordings(readdirSync(dir)), await client.listVideos());
+      const result = statuses.map(({ session, video, suggestedWeek }) => ({
+        date: session.date,
+        files: session.parts.map((p) => join(dir, p)),
+        published: video ? { weekNumber: video.weekNumber, slug: video.slug, hasTranscript: Boolean(video.hasTranscript) } : null,
+        suggestedWeek
+      }));
+      if (opts.json) return result;
+      for (const r of result) {
+        const files = r.files.map((f) => basename(f)).join(" + ");
+        if (r.published) console.log(pc.dim(`  ${r.date} published #${r.published.weekNumber} ${r.published.slug}${r.published.hasTranscript ? "" : " (no transcript)"}`));
+        else console.log(pc.yellow(`  ${r.date} pending  ${r.suggestedWeek !== null ? `week #${r.suggestedWeek}` : "week ? (older than the newest published)"}  ${files}`));
+      }
+      const pending = result.filter((r) => !r.published).length;
+      console.log(pending ? pc.cyan(`${pending} pending. Suggested weeks count only recorded sessions; a session without a recording takes no number. ${config.apiUrl}/courses`) : pc.green("Nothing pending."));
+      return undefined;
+    });
+  });
+
   withWait(withAuth(
     courses
       .command("publish-recording")
       .description("Upload an NLB Weekly recording and publish it: week number, title, slug and description follow the house conventions")
       .argument("<file>", "Recording, ideally named record-YYMMDD.mp4")
-      .requiredOption("-t, --title <topic>", "Topic; becomes \"NLB Weekly #<week>: <topic>\"")
-      .requiredOption("-s, --speaker <name>", "Speaker name, with diacritics")
+      .option("-t, --title <topic>", "Topic; becomes \"NLB Weekly #<week>: <topic>\"")
+      .option("-s, --speaker <name>", "Speaker name, with diacritics")
+      .option("--draft <file>", "draft.json from `npm run courses:prepare` (topic, speaker, description, week); flags win")
+      .option("--transcript-file <file>", "Store this transcript after publishing (also on a rerun when the video has none)")
+      .option("--transcript-source <name>", "Transcript source label (default gemini)")
       .option("-d, --description <text>", "Session summary (2–3 sentences)")
       .option("--description-file <file>", "Read the summary from a file")
       .option("-w, --week <n>", "Week number (default: highest published + 1)")

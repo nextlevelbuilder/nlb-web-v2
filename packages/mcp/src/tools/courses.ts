@@ -101,7 +101,38 @@ async function courseRequest(
 
 const enc = encodeURIComponent;
 
-const ListArgs = z.object(credentialArgs).strict();
+const ListArgs = z.object({ compact: z.boolean().optional(), ...credentialArgs }).strict();
+const FindRecordingsArgs = z.object({
+  dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD")).min(1).max(60),
+  ...credentialArgs
+}).strict();
+
+interface CatalogueVideo {
+  slug: string;
+  title: string;
+  description: string;
+  weekNumber: number | null;
+  durationSec: number;
+  hasTranscript?: boolean;
+  speaker?: string | null;
+  recordedOn?: string | null;
+}
+
+/** Recording date of a listed video: the API's recordedOn, else the date on its "Diễn giả: … · YYYY-MM-DD" line. */
+const recordedOnOf = (v: CatalogueVideo) => v.recordedOn ?? /(?:Diễn giả|Speakers?)\s*:[^\n]*·\s*(\d{4}-\d{2}-\d{2})\s*$/imu.exec(v.description)?.[1] ?? null;
+
+/** The catalogue without descriptions: a few hundred bytes per video instead of a paragraph. */
+const compactVideo = (v: CatalogueVideo) => ({
+  weekNumber: v.weekNumber,
+  slug: v.slug,
+  title: v.title,
+  recordedOn: recordedOnOf(v),
+  speaker: v.speaker ?? null,
+  durationSec: v.durationSec,
+  hasTranscript: Boolean(v.hasTranscript)
+});
+
+const nextWeek = (videos: CatalogueVideo[]) => videos.reduce((max, v) => Math.max(max, v.weekNumber ?? 0), 0) + 1;
 const CreateUploadArgs = z.object({
   name: z.string().trim().min(1).max(200),
   size_bytes: z.number().int().min(1),
@@ -138,11 +169,39 @@ export function createCourseTools(resolveEnv: ResolveToolEnv): McpToolDefinition
   return [
     {
       name: "course_list_videos",
-      description: "List published course videos (NLB Weekly recordings and others) with slug, title, description, weekNumber, duration, price and hasTranscript (members with access can read it with course_get_transcript). Use it to pick the next weekNumber and to follow the title, slug and description conventions. Public; no auth required.",
-      inputSchema: { type: "object", properties: { ...credentialProps } },
+      description: "List published course videos (NLB Weekly recordings and others) with slug, title, description, weekNumber, recordedOn, speaker, duration, price and hasTranscript (members with access can read it with course_get_transcript). Pass compact: true to drop descriptions and prices (much smaller); use the full list only to imitate the description style. Public; no auth required.",
+      inputSchema: {
+        type: "object",
+        properties: { compact: { type: "boolean", description: "Only weekNumber, slug, title, recordedOn, speaker, durationSec and hasTranscript, plus nextWeekNumber" }, ...credentialProps }
+      },
       handler: async (args, context) => {
         const a = parseArgs(ListArgs, args, "course_list_videos");
-        return courseRequest(resolveEnv, a, context, { method: "GET", path: "/api/courses/videos", anonymous: true });
+        const result = await courseRequest(resolveEnv, a, context, { method: "GET", path: "/api/courses/videos", anonymous: true });
+        if (!a.compact) return result;
+        const videos = (result as { data: CatalogueVideo[] }).data;
+        return { data: videos.map(compactVideo), nextWeekNumber: nextWeek(videos) };
+      }
+    },
+    {
+      name: "course_find_recordings",
+      description: "Check which NLB Weekly recording dates are already on /courses: for each YYYY-MM-DD returns the published video (weekNumber, slug, title, hasTranscript) or null, plus nextWeekNumber for the rest. Use it before publishing record-YYMMDD files (YYMMDD 261121 is 2026-11-21). Public; no auth required.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          dates: { type: "array", items: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, minItems: 1, maxItems: 60, description: "Recording dates, e.g. [\"2026-11-21\"]" },
+          ...credentialProps
+        },
+        required: ["dates"]
+      },
+      handler: async (args, context) => {
+        const a = parseArgs(FindRecordingsArgs, args, "course_find_recordings");
+        const videos = ((await courseRequest(resolveEnv, a, context, { method: "GET", path: "/api/courses/videos", anonymous: true })) as { data: CatalogueVideo[] }).data;
+        const byDate = new Map(videos.map((v) => [recordedOnOf(v), v] as const));
+        const recordings = a.dates.map((date) => {
+          const v = byDate.get(date);
+          return { date, video: v ? { weekNumber: v.weekNumber, slug: v.slug, title: v.title, hasTranscript: Boolean(v.hasTranscript) } : null };
+        });
+        return { data: { recordings, nextWeekNumber: nextWeek(videos) } };
       }
     },
     {

@@ -24,7 +24,7 @@
     "build:packages": "npm run build --workspaces",
     "test:packages": "npm run test --workspaces",
     "type-check:packages": "npm run type-check --workspaces",
-    "courses:transcribe": "bash scripts/courses/prepare-recording-transcript.sh",
+    "courses:prepare": "node scripts/courses/prepare-recordings.mjs",
     "courses:publish": "node scripts/courses/publish-recording.mjs"
   },
   "dependencies": {

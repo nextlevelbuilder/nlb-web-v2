@@ -12,9 +12,9 @@
 //
 // Env: CLOUDFLARE_API_TOKEN (Stream read), NLB_API_KEY (admin, only for --upload), NLB_API_URL (default
 // https://nextlevelbuilder.io), CF_ACCOUNT_ID (default: the hi@ account). Secrets are never printed.
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHUNK_SECONDS, mergeChunkTranscripts, pool, run, transcribeChunk } from "./lib/recording-transcripts.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -29,11 +29,6 @@ const cfToken = process.env.CLOUDFLARE_API_TOKEN;
 const parallel = Number(option("parallel", "4"));
 const concurrency = Number(option("concurrency", "4"));
 const [weekFrom, weekTo] = option("weeks", "0-100000").split("-").map(Number);
-const CHUNK_SECONDS = 600;
-const PROMPT =
-  "Transcribe this Vietnamese audio verbatim, in Vietnamese with full diacritics. Keep product, tool and person names exactly as spoken. " +
-  "Start every paragraph with its [mm:ss] offset from the start of this audio. Do not summarise, translate or add headings.";
-
 if (!cfToken) throw new Error("CLOUDFLARE_API_TOKEN is required");
 if (flag("upload") && !process.env.NLB_API_KEY) throw new Error("--upload needs an admin NLB_API_KEY");
 
@@ -47,18 +42,6 @@ const cf = async (path, init = {}) => {
   return body.result;
 };
 
-function run(cmd, cmdArgs) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, cmdArgs, { stdio: ["ignore", "ignore", "pipe"], shell: process.platform === "win32" && cmd === "multix" });
-    let err = "";
-    child.stderr.on("data", (d) => (err += d));
-    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${err.slice(-300)}`))));
-  });
-}
-
-const pad = (n) => String(n).padStart(2, "0");
-const stamp = (sec) => `${pad(Math.floor(sec / 3600))}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}`;
-
 /** Audio-only HLS playlist URL behind a signed token (valid long enough for ffmpeg to read every segment). */
 async function audioPlaylist(uid) {
   const video = await cf(`/${uid}`);
@@ -68,38 +51,6 @@ async function audioPlaylist(uid) {
   const text = await (await fetch(master)).text();
   const audio = /#EXT-X-MEDIA:[^\n]*TYPE=AUDIO[^\n]*URI="([^"]+)"/.exec(text)?.[1];
   return audio ? new URL(audio, master).href : master;
-}
-
-async function transcribeChunk(part) {
-  const md = part.replace(/\.mp3$/, ".md");
-  if (existsSync(md) && readFileSync(md, "utf8").includes("Status: success")) return;
-  for (let attempt = 1; attempt <= 3; attempt++) {
-    try {
-      await run("multix", ["gemini", "analyze", "--files", part, "--prompt", JSON.stringify(PROMPT), "--output", md]);
-      if (readFileSync(md, "utf8").includes("Status: success")) return;
-    } catch (err) {
-      if (attempt === 3) throw err;
-    }
-  }
-  throw new Error(`transcription failed for ${part}`);
-}
-
-/** Joins chunk transcripts, turning each chunk's [mm:ss] into an absolute [hh:mm:ss]. */
-function merge(dir, video) {
-  const parts = readdirSync(dir).filter((f) => /^part-\d+\.md$/.test(f)).sort();
-  const sections = parts.map((file) => {
-    const base = Number(/part-(\d+)/.exec(file)[1]) * CHUNK_SECONDS;
-    const raw = readFileSync(join(dir, file), "utf8").split(/^Result:\s*$/m).pop().trim();
-    return raw.replace(/\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\]/g, (_m, h, m, s) => `[${stamp(base + Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s))}]`);
-  });
-  return `# ${video.title}\n\n${sections.join("\n\n")}\n`;
-}
-
-async function pool(items, size, worker) {
-  let next = 0;
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => {
-    while (next < items.length) await worker(items[next++]);
-  }));
 }
 
 const videos = (await (await fetch(`${apiUrl}/api/courses/videos`)).json()).data
@@ -126,7 +77,7 @@ await pool(videos, parallel, async (video) => {
       }
       const parts = readdirSync(dir).filter((f) => f.endsWith(".mp3")).map((f) => join(dir, f));
       await pool(parts, concurrency, transcribeChunk);
-      writeFileSync(out, merge(dir, video));
+      writeFileSync(out, mergeChunkTranscripts(dir, video.title));
     }
     let uploaded = "";
     if (flag("upload")) {

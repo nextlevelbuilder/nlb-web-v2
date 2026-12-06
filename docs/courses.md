@@ -46,9 +46,9 @@ Pages: `/courses` and `/courses/<slug>` (and `/vi/...`). UI components are in `c
 
 ## Transcripts
 
-Each video can have one Markdown transcript with `[hh:mm:ss]` timestamps (table `course_video_transcripts`, [`lib/courses/course-transcript-service.ts`](../lib/courses/course-transcript-service.ts)). Catalogue entries carry `hasTranscript`. Viewers who may watch a video may read its transcript; members read them through the MCP tool `course_get_transcript` (see [toolkits/mcp.md](./toolkits/mcp.md)) or `nlb courses transcript <slug>`. The transcript is never shown on the public pages.
+Each video can have one Markdown transcript with `[hh:mm:ss]` timestamps (table `course_video_transcripts`, [`lib/courses/course-transcript-service.ts`](../lib/courses/course-transcript-service.ts)). Catalogue entries carry `hasTranscript`, plus `speaker` and `recordedOn` read from the description's `Diễn giả: <name> · YYYY-MM-DD` line ([`lib/courses/course-video-meta.ts`](../lib/courses/course-video-meta.ts)), which tools use to match local recordings to published videos. Viewers who may watch a video may read its transcript; members read them through the MCP tool `course_get_transcript` (see [toolkits/mcp.md](./toolkits/mcp.md)) or `nlb courses transcript <slug>`. The transcript is never shown on the public pages.
 
-`node scripts/courses/backfill-transcripts.mjs` transcribes published videos that have none: it downloads the audio rendition of each Stream video in 10-minute parts, transcribes each part with `multix gemini`, and writes `.recordings/<slug>/transcript.md`. Rerun it with `--upload` and an admin `NLB_API_KEY` to store them (work already done is reused). Options: `--weeks 41,42`, `--parallel`, `--concurrency`, `--force`.
+`node scripts/courses/backfill-transcripts.mjs` transcribes published videos that have none: it downloads the audio rendition of each Stream video in 10-minute parts, transcribes each part with `multix gemini`, and writes `.recordings/<slug>/transcript.md`. Rerun it with `--upload` and an admin `NLB_API_KEY` to store them (work already done is reused). Options: `--weeks 41,42`, `--parallel`, `--concurrency`, `--force`. It shares the chunk transcription and merging with `prepare-recordings.mjs` ([`scripts/courses/lib/recording-transcripts.mjs`](../scripts/courses/lib/recording-transcripts.mjs)).
 
 ## One-time setup: Cloudflare Stream
 
@@ -62,7 +62,13 @@ Stream is not reachable with the current API token or OAuth scopes. The account 
 
 ## Publishing a video
 
-For NLB Weekly recordings, `npm run courses:publish -- <record-YYMMDD.mp4> --title <topic> --speaker <name> --description-file <summary>` runs steps 1–3 with the house conventions (`nlb courses publish-recording`, see [toolkits/cli.md](./toolkits/cli.md)); `npm run courses:transcribe -- <file>` prepares 10-minute transcript chunks to write the summary from. The internal agent skill [`skills/nlb-course-video-publish`](../skills/nlb-course-video-publish/SKILL.md) covers the whole routine, and the MCP `course_*` tools expose the same steps.
+NLB Weekly recordings go through three commands (the internal agent skill [`skills/nlb-course-video-publish`](../skills/nlb-course-video-publish/SKILL.md) covers the whole routine, and the MCP `course_*` tools expose the same steps):
+
+1. `nlb courses pending <dir>` matches `record-YYMMDD.mp4` files (and split `record-YYMMDD-01/-02` sessions) to published videos by date and suggests the next week numbers.
+2. `npm run courses:prepare -- <dir>` ([`scripts/courses/prepare-recordings.mjs`](../scripts/courses/prepare-recordings.mjs)) joins split sessions, transcribes 10-minute chunks in parallel with `multix gemini`, and writes `transcript.md`, a per-chunk `digest.md` and a house-style `draft.json` under `.recordings/record-YYMMDD/`. Reviewing the draft and the digest replaces reading the whole transcript.
+3. `npm run courses:publish -- <video> --draft <draft.json> --transcript-file <transcript.md>` runs steps 1–3 below with the house conventions and stores the transcript (`nlb courses publish-recording`, see [toolkits/cli.md](./toolkits/cli.md)).
+
+The manual steps:
 
 1. Upload the video to Stream (`POST /api/courses/uploads`, then send the file to the returned tus URL). Registering or publishing it calls the Stream API to set `requireSignedURLs: true` and checks the answer ([`lib/courses/stream-video-api.ts`](../lib/courses/stream-video-api.ts)); only then is the video marked `stream_signed_only` in D1. An unknown uid returns 422, a Stream failure 502.
 2. As an admin, `POST /api/courses/videos` with the slug, title, price and `streamUid`. The video is created as a draft. The title becomes the Polar product name, so it must be 3–64 characters after trimming; create and update reject longer titles with `400 validation_failed` naming `title`, and publishing an older draft whose title is too long returns `400 title_too_long` without calling Polar.

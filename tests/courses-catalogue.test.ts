@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogueSearch, isDefaultCatalogueView, parseCatalogueQuery, queryCatalogue, speakerOf } from "@/lib/courses/course-catalogue";
+import { recordedOnOf } from "@/lib/courses/course-video-meta";
 import type { PublicCourseVideo } from "@/lib/courses/course-video-service";
 
 function video(week: number, overrides: Partial<PublicCourseVideo> = {}): PublicCourseVideo {
@@ -16,6 +17,8 @@ function video(week: number, overrides: Partial<PublicCourseVideo> = {}): Public
     thumbnailUrl: null,
     publishedAt: "2026-01-01T00:00:00.000Z",
     hasTranscript: week > 20,
+    speaker: week % 2 ? "Cường Võ" : "Duy Nguyễn",
+    recordedOn: "2026-01-01",
     ...overrides,
   };
 }
@@ -35,6 +38,13 @@ describe("course catalogue", () => {
   it("reads the speaker line of the description", () => {
     expect(speakerOf("Nội dung.\n\nDiễn giả: Việt Trần · 2026-10-17")).toBe("Việt Trần");
     expect(speakerOf("No speaker here")).toBeNull();
+  });
+
+  it("reads the recording date of the speaker line", () => {
+    expect(recordedOnOf("Nội dung.\n\nDiễn giả: Việt Trần và Cường Võ · 2026-05-16")).toBe("2026-05-16");
+    expect(recordedOnOf("Nội dung.\n\nDiễn giả: Việt Trần")).toBeNull();
+    expect(recordedOnOf("Diễn giả: X · 2026-13-45")).toBeNull();
+    expect(recordedOnOf("Ngày 2026-05-16 nói về X")).toBeNull();
   });
 
   it("sorts newest first and pages by twelve", () => {

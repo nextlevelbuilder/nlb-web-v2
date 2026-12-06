@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProgram } from "../src/cli.js";
-import { dateFromRecordingName, nextWeekNumber, slugifyTitle, tusUpload } from "../src/api/courses-client.js";
+import { dateFromRecordingName, groupRecordings, nextWeekNumber, recordingStatuses, slugifyTitle, tusUpload, type CourseVideo } from "../src/api/courses-client.js";
 
 const BASE = "https://staging.nextlevelbuilder.io";
 const KEY = "nlb_live_coursestest";
@@ -91,6 +91,47 @@ describe("course helpers", () => {
   });
 });
 
+describe("recordings on disk", () => {
+  const listed = (week: number, date: string, extra: Partial<CourseVideo> = {}): CourseVideo =>
+    ({ ...published[0], slug: `w${week}`, weekNumber: week, description: `Tóm tắt.\n\nDiễn giả: Cường Võ · ${date}`, ...extra });
+
+  it("groups split sessions and ignores transcripts, chats and audio", () => {
+    const sessions = groupRecordings([
+      "record-261107-02.mkv", "record-261107-01.mp4", "record-261121.mp4", "record-261121.vtt", "record-261205-chat.txt",
+      "record-261205.m4a", "record-261205.mp4", "nlb-week-01-251108.mp4", "desktop.ini"
+    ]);
+    expect(sessions).toEqual([
+      { key: "261107", date: "2026-11-07", parts: ["record-261107-01.mp4", "record-261107-02.mkv"] },
+      { key: "261121", date: "2026-11-21", parts: ["record-261121.mp4"] },
+      { key: "261205", date: "2026-12-05", parts: ["record-261205.mp4"] }
+    ]);
+  });
+
+  it("matches sessions to published videos by date and numbers the rest in date order", () => {
+    const sessions = groupRecordings(["record-261031.mp4", "record-261107.mp4", "record-261121.mp4", "record-261128.mp4"]);
+    // recordedOn wins; servers without it fall back to the speaker line.
+    const statuses = recordingStatuses(sessions, [listed(43, "2026-10-31"), listed(44, "1999-01-01", { recordedOn: "2026-11-21" })]);
+    expect(statuses.map((s) => [s.session.key, s.video?.weekNumber ?? null, s.suggestedWeek])).toEqual([
+      ["261031", 43, null],
+      // Older than the newest published recording: the week is a human call.
+      ["261107", null, null],
+      ["261121", 44, null],
+      ["261128", null, 45]
+    ]);
+  });
+
+  it("lists pending sessions with the files to publish", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nlb-records-"));
+    for (const name of ["record-261031.mp4", "record-261107-01.mp4", "record-261107-02.mkv"]) writeFileSync(join(dir, name), "");
+    const fetchFn = server(on("GET", "/api/courses/videos", () => Response.json({ data: [listed(43, "2026-10-31", { hasTranscript: true })] })));
+    const { json } = await run(["pending", dir, "--json"], fetchFn);
+    expect(json()).toEqual([
+      { date: "2026-10-31", files: [join(dir, "record-261031.mp4")], published: { weekNumber: 43, slug: "w43", hasTranscript: true }, suggestedWeek: null },
+      { date: "2026-11-07", files: [join(dir, "record-261107-01.mp4"), join(dir, "record-261107-02.mkv")], published: null, suggestedWeek: 44 }
+    ]);
+  });
+});
+
 describe("nlb courses publish-recording", () => {
   const args = ["--title", "Chủ đề mới", "--speaker", "Duy Nguyễn", "--description", "Tóm tắt buổi.", "--json"];
 
@@ -160,6 +201,66 @@ describe("nlb courses publish-recording", () => {
     expect(res.json()).toMatchObject({ success: false });
     expect(res.json().error).toContain("not signed-only");
     expect(process.exitCode).toBe(1);
+  });
+
+  it("takes the topic, speaker, summary and week from a draft and stores the transcript under the final title", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nlb-draft-"));
+    const draftFile = join(dir, "draft.json");
+    const transcriptFile = join(dir, "transcript.md");
+    writeFileSync(draftFile, JSON.stringify({ topic: "Chủ đề nháp", speaker: "Cường Võ", description: "Tóm tắt nháp.", week: 45 }));
+    writeFileSync(transcriptFile, "# NLB Weekly · 2026-11-07\n\n[00:00:01] Xin chào\n");
+    const slug = "nlb-weekly-45-chu-de-nhap";
+    const fetchFn = server(
+      on("GET", "/api/courses/videos", () => Response.json({ data: published })),
+      on("GET", `/api/courses/uploads/${UID}`, () => Response.json({ data: { streamUid: UID, state: "ready", pctComplete: 100, readyToStream: true, requireSignedUrls: true, durationSec: 60, errorReason: null } })),
+      on("POST", "/api/courses/videos", () => Response.json({ data: {} }, { status: 201 })),
+      on("POST", `/api/courses/videos/${slug}/publish`, () => Response.json({ data: { ...published[0], slug } })),
+      on("PUT", `/api/courses/videos/${slug}/transcript`, () => Response.json({ data: { slug, totalChars: 40, source: "gemini", updatedAt: "2026-12-05T00:00:00.000Z" } }))
+    );
+    const { json } = await run(["publish-recording", recording(), "--draft", draftFile, "--transcript-file", transcriptFile, "--stream-uid", UID, "--json"], fetchFn);
+    expect(json()).toMatchObject({ success: true, transcriptChars: 40 });
+    expect(bodyOf(fetchFn, "POST", "/api/courses/videos")).toMatchObject({
+      slug,
+      title: "NLB Weekly #45: Chủ đề nháp",
+      description: "Tóm tắt nháp.\n\nDiễn giả: Cường Võ · 2026-11-07",
+      weekNumber: 45
+    });
+    expect(bodyOf(fetchFn, "PUT", `/api/courses/videos/${slug}/transcript`)).toEqual({ content: "# NLB Weekly #45: Chủ đề nháp\n\n[00:00:01] Xin chào\n", source: "gemini" });
+    expect(calls(fetchFn).at(-1)).toBe(`PUT /api/courses/videos/${slug}/transcript`);
+  });
+
+  it("fills in a missing transcript when the video is already published", async () => {
+    const transcriptFile = join(mkdtempSync(join(tmpdir(), "nlb-draft-")), "transcript.md");
+    writeFileSync(transcriptFile, "# x\n\n[00:00:01] A\n");
+    const slug = "nlb-weekly-41-chu-de-moi";
+    const fetchFn = server(
+      on("GET", "/api/courses/videos", () => Response.json({ data: [...published, { ...published[0], slug, weekNumber: 41, hasTranscript: false }] })),
+      on("PUT", `/api/courses/videos/${slug}/transcript`, () => Response.json({ data: { slug, totalChars: 20, source: "gemini", updatedAt: "2026-12-05T00:00:00.000Z" } }))
+    );
+    const { json } = await run(["publish-recording", recording(), ...args, "--week", "41", "--transcript-file", transcriptFile], fetchFn);
+    expect(json()).toMatchObject({ alreadyPublished: true, transcriptChars: 20 });
+    expect(calls(fetchFn)).toEqual(["GET /api/courses/videos", `PUT /api/courses/videos/${slug}/transcript`]);
+  });
+
+  it("refuses a second video for a date or week that is already published under another slug", async () => {
+    const taken = { ...published[0], slug: "nlb-weekly-41-chu-de-cu", weekNumber: 41, description: "Tóm tắt.\n\nDiễn giả: Duy Nguyễn · 2026-11-07" };
+    const fetchFn = server(on("GET", "/api/courses/videos", () => Response.json({ data: [...published, taken] })));
+    const sameDate = await run(["publish-recording", recording(), ...args, "--week", "42"], fetchFn);
+    expect(sameDate.json().error).toContain("already published as nlb-weekly-41-chu-de-cu");
+    vi.restoreAllMocks();
+    const sameWeek = await run(["publish-recording", recording("record-261114.mp4"), ...args, "--week", "41"], fetchFn);
+    expect(sameWeek.json().error).toContain("already published as nlb-weekly-41-chu-de-cu");
+    expect(calls(fetchFn).every((c) => c === "GET /api/courses/videos")).toBe(true);
+  });
+
+  it("requires a topic and speaker from the flags or the draft, and an existing transcript file", async () => {
+    const fetchFn = server(on("GET", "/api/courses/videos", () => Response.json({ data: published })));
+    const noTopic = await run(["publish-recording", recording(), "--speaker", "X", "--description", "Y", "--json"], fetchFn);
+    expect(noTopic.json().error).toContain("--title");
+    vi.restoreAllMocks();
+    const missing = await run(["publish-recording", recording(), ...args, "--transcript-file", join(tmpdir(), "no-such-transcript.md")], fetchFn);
+    expect(missing.json().error).toContain("Transcript file not found");
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it("rejects a title over the 64-character Polar limit before uploading", async () => {

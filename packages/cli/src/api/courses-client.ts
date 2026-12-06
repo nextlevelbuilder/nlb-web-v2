@@ -41,6 +41,9 @@ export interface CourseVideo {
   thumbnailUrl: string | null;
   publishedAt: string | null;
   hasTranscript?: boolean;
+  /** From the "Diễn giả: <name> · YYYY-MM-DD" line (servers that predate the field omit it). */
+  speaker?: string | null;
+  recordedOn?: string | null;
   status?: string;
   streamUid?: string | null;
 }
@@ -300,4 +303,76 @@ export function dateFromRecordingName(filePath: string): string | undefined {
 /** Next NLB Weekly number: one past the highest published week. */
 export function nextWeekNumber(videos: Pick<CourseVideo, "weekNumber">[]): number {
   return videos.reduce((max, v) => Math.max(max, v.weekNumber ?? 0), 0) + 1;
+}
+
+/** Recording date of a published video: the API's `recordedOn`, else the date on its "Diễn giả: … · YYYY-MM-DD" line. */
+export function recordedOnOf(video: Pick<CourseVideo, "description"> & { recordedOn?: string | null }): string | null {
+  if (video.recordedOn) return video.recordedOn;
+  return /(?:Diễn giả|Speakers?)\s*:[^\n]*·\s*(\d{4}-\d{2}-\d{2})\s*$/imu.exec(video.description)?.[1] ?? null;
+}
+
+/** `record-YYMMDD.mp4`, or one part of a split session: `record-YYMMDD-01.mp4`, `record-YYMMDD-02.mkv`. */
+const RECORDING_FILE = /^record-(\d{6})(?:-(\d{1,2}))?\.(?:mp4|mkv|mov|m4v|webm)$/i;
+
+/** One NLB Weekly session found on disk; `parts` holds more than one file when the recording was split. */
+export interface RecordingSession {
+  /** YYMMDD, as in the file name. */
+  key: string;
+  /** YYYY-MM-DD. */
+  date: string;
+  /** File names in playback order. */
+  parts: string[];
+}
+
+/** Groups recording file names into sessions, oldest first. Other files (transcripts, chat logs, audio) are ignored. */
+export function groupRecordings(fileNames: string[]): RecordingSession[] {
+  const sessions = new Map<string, { date: string; parts: Array<{ name: string; order: number }> }>();
+  for (const name of fileNames) {
+    const match = RECORDING_FILE.exec(name);
+    const date = match ? dateFromRecordingName(name) : undefined;
+    if (!match || !date) continue;
+    const session = sessions.get(match[1]) ?? { date, parts: [] };
+    session.parts.push({ name, order: match[2] ? Number(match[2]) : 0 });
+    sessions.set(match[1], session);
+  }
+  return [...sessions.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, s]) => ({ key, date: s.date, parts: s.parts.sort((a, b) => a.order - b.order).map((p) => p.name) }));
+}
+
+export interface RecordingStatus {
+  session: RecordingSession;
+  /** The published video recorded that day, if any. */
+  video: CourseVideo | null;
+  /**
+   * Week number to publish an unpublished session with: one past the highest published week, counting up in date order.
+   * Null when the session is older than the newest published recording (pick the week by hand).
+   */
+  suggestedWeek: number | null;
+}
+
+/** Matches sessions on disk to published videos by recording date and suggests week numbers for the rest. */
+export function recordingStatuses(sessions: RecordingSession[], videos: CourseVideo[]): RecordingStatus[] {
+  const byDate = new Map<string, CourseVideo>();
+  for (const v of videos) {
+    const date = recordedOnOf(v);
+    if (date) byDate.set(date, v);
+  }
+  const newestPublished = [...byDate.keys()].sort().pop() ?? "";
+  let next = nextWeekNumber(videos);
+  return sessions.map((session) => {
+    const video = byDate.get(session.date) ?? null;
+    const suggestedWeek = video || session.date < newestPublished ? null : next++;
+    return { session, video, suggestedWeek };
+  });
+}
+
+/** Fields a prepared `draft.json` may supply to `publish-recording`. */
+export interface RecordingDraft {
+  topic?: string;
+  title?: string;
+  speaker?: string;
+  description?: string;
+  /** Null when prepare could not suggest one; publish-recording then requires --week. */
+  week?: number | null;
 }
