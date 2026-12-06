@@ -106,6 +106,8 @@ export const memberSchemas: Record<string, unknown> = {
       id: str, slug: str, title: str, description: str, locale: { type: "string", enum: ["en", "vi"] },
       weekNumber: { type: ["integer", "null"] }, durationSec: { type: "integer" }, priceCents: { type: "integer" }, currency: str,
       thumbnailUrl: nullableStr, publishedAt: { type: ["string", "null"], format: "date-time" }, hasTranscript: { type: "boolean" },
+      speaker: { type: ["string", "null"], description: "From the description's \"Diễn giả: <name> · YYYY-MM-DD\" line" },
+      recordedOn: { type: ["string", "null"], format: "date", description: "Recording date from the same line" },
       status: { type: "string", enum: ["published", "archived"] }, canWatch: { type: "boolean" },
     },
   },

@@ -5,6 +5,7 @@ import { CourseError, courseNotFound } from "./course-errors";
 import { ensureCourseVideoPolarProduct, type CoursePolarProductsClient } from "./course-polar-product";
 import type { CreateCourseVideoInput, UpdateCourseVideoInput } from "./course-video-schemas";
 import { getCourseRuntimeEnv } from "./course-runtime-env";
+import { recordedOnOf, speakerOf } from "./course-video-meta";
 import {
   createStreamUploadClient,
   createStreamVideoClient,
@@ -40,6 +41,10 @@ export interface PublicCourseVideo {
   publishedAt: string | null;
   /** True when members with access can read the transcript (web or MCP `course_get_transcript`). */
   hasTranscript: boolean;
+  /** Speaker from the description's "Diễn giả: <name> · YYYY-MM-DD" line, or null. */
+  speaker: string | null;
+  /** Recording date (YYYY-MM-DD) from the same line, or null; lets tools match local recordings to published videos. */
+  recordedOn: string | null;
 }
 
 export function toPublicCourseVideo(video: CourseVideoRow, hasTranscript = false): PublicCourseVideo {
@@ -56,6 +61,8 @@ export function toPublicCourseVideo(video: CourseVideoRow, hasTranscript = false
     thumbnailUrl: video.thumbnailUrl ?? null,
     publishedAt: video.publishedAt ? video.publishedAt.toISOString() : null,
     hasTranscript,
+    speaker: speakerOf(video.description),
+    recordedOn: recordedOnOf(video.description),
   };
 }
 

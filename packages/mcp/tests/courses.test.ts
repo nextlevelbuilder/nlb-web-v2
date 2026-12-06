@@ -35,6 +35,34 @@ describe("MCP course tools", () => {
     expect(requiredToolScope("course_publish_video")).toBe("mcp:write");
   });
 
+  it("lists a compact catalogue and finds recordings by date", async () => {
+    const catalogue = {
+      data: [
+        { slug: "nlb-weekly-43-x", title: "NLB Weekly #43: X", description: "Tóm tắt dài.\n\nDiễn giả: Việt Trần · 2026-10-31", weekNumber: 43, durationSec: 6394, priceCents: 900, hasTranscript: true },
+        { slug: "nlb-weekly-45-y", title: "NLB Weekly #45: Y", description: "Tóm tắt.", weekNumber: 45, durationSec: 7441, priceCents: 900, hasTranscript: false, speaker: "Cường Võ", recordedOn: "2026-11-21" }
+      ]
+    };
+    vi.stubGlobal("fetch", mockFetch(catalogue));
+    const compact = await callTool("course_list_videos", { compact: true });
+    const listed = JSON.parse(compact.body.result!.content![0].text);
+    expect(listed.nextWeekNumber).toBe(46);
+    expect(listed.data[0]).toEqual({ weekNumber: 43, slug: "nlb-weekly-43-x", title: "NLB Weekly #43: X", recordedOn: "2026-10-31", speaker: null, durationSec: 6394, hasTranscript: true });
+    expect(JSON.stringify(listed)).not.toContain("Tóm tắt");
+
+    vi.stubGlobal("fetch", mockFetch(catalogue));
+    const found = await callTool("course_find_recordings", { dates: ["2026-11-21", "2026-11-28"] });
+    expect(JSON.parse(found.body.result!.content![0].text)).toEqual({
+      data: {
+        recordings: [
+          { date: "2026-11-21", video: { weekNumber: 45, slug: "nlb-weekly-45-y", title: "NLB Weekly #45: Y", hasTranscript: false } },
+          { date: "2026-11-28", video: null }
+        ],
+        nextWeekNumber: 46
+      }
+    });
+    expect(requiredToolScope("course_find_recordings")).toBe("mcp:read");
+  });
+
   it("lists published videos without sending the server's API key", async () => {
     const fetchFn = mockFetch({ data: [] });
     vi.stubGlobal("fetch", fetchFn);
