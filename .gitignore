@@ -38,3 +38,6 @@ plans/reports/visual-parity-*/*.png
 
 # Course recording audio chunks and transcripts (scripts/courses)
 .recordings/
+
+# Polar order/invoice exports (customer data)
+/polar-export/
