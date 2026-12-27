@@ -34,19 +34,18 @@ const statusRank = (column: unknown) => sql`(case ${column}
   else 3 end)`;
 
 /**
- * A locally refunded row that Polar later reports as running again: an `active` or `trialing` state
- * stamped strictly after the refund. Polar keeps billing such a subscription (for example a renewal
- * after a refunded earlier period), so access follows it again. A state set to cancel at period end
- * will not bill again, so it restores nothing: cancelling after a refund keeps the refund in force.
+ * A locally refunded row that Polar later reports as running again in a new billing period: an
+ * `active` or `trialing` state stamped after the refund whose period starts later than the refunded
+ * one. Updates within the refunded period (cancel, uncancel, product change) restore nothing.
  */
 const resumedAfterRefund = sql`(
   ${subscriptions.status} = 'refunded'
   and excluded.status in ('active', 'trialing')
   and excluded.ended_at is null
-  and excluded.cancel_at_period_end = 0
   and excluded.polar_modified_at is not null
   and ${subscriptions.polarModifiedAt} is not null
   and excluded.polar_modified_at > ${subscriptions.polarModifiedAt}
+  and excluded.current_period_start > ${subscriptions.currentPeriodStart}
 )`;
 
 /**
@@ -159,8 +158,8 @@ export const CURRENT_PERIOD_ORDER_TOLERANCE_MS = 60 * 60 * 1000;
  * A full refund of the order that paid for the subscription's current period ends that subscription
  * for entitlement. A refund of an order from an earlier period (created before the stored
  * `current_period_start`, less a small clock tolerance) changes nothing, and neither does one for a
- * row with no known period start. Only a later Polar state that shows the subscription running again
- * restores access (see `resumedAfterRefund`). Returns the row when one was updated.
+ * row with no known period start. Only a later Polar state that shows the subscription running in a new
+ * period restores access (see `resumedAfterRefund`). Returns the row when one was updated.
  */
 export async function markSubscriptionRefunded(
   db: AppDb,
