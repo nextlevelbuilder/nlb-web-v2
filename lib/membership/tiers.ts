@@ -1,9 +1,5 @@
-import {
-  EARLYBIRD_MEMBERSHIP_PRODUCT_IDS,
-  LEGACY_MEMBERSHIP_PRODUCT_IDS,
-  MEMBERSHIP_PLAN_PRODUCT_IDS,
-  type MembershipPlan,
-} from "@/lib/polar";
+import { EARLYBIRD_MEMBERSHIP_PRODUCT_IDS, MEMBERSHIP_PLAN_PRODUCT_IDS, type MembershipPlan } from "@/lib/polar";
+import { LEGACY_MEMBERSHIP_PRODUCT_IDS } from "./legacy-products";
 
 export type PaidMembershipTier = MembershipPlan;
 

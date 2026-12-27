@@ -1,5 +1,6 @@
 import { Polar } from "@polar-sh/sdk";
 import { env } from "./env";
+import { LEGACY_MEMBERSHIP_PRODUCT_IDS } from "./membership/legacy-products";
 
 export const polar = new Polar({
   accessToken: env.POLAR_ACCESS_TOKEN,
@@ -72,16 +73,6 @@ export const ALLOWED_PRODUCT_IDS = new Set<string>([
 export const EARLYBIRD_MEMBERSHIP_PRODUCT_IDS: Readonly<Record<MembershipPlan, string>> = {
   premium: env.POLAR_PRODUCT_PREMIUM_EARLYBIRD_ANNUAL,
   vip: env.POLAR_PRODUCT_VIP_EARLYBIRD_ANNUAL,
-};
-
-/**
- * Products from before the current catalogue that some subscriptions still bill on. Like early-bird,
- * they grant their plan for entitlement only. The ids exist only in the production Polar organization.
- */
-export const LEGACY_MEMBERSHIP_PRODUCT_IDS: Readonly<Record<MembershipPlan, readonly string[]>> = {
-  // "Early Birds (Yearly)", priced like Premium early-bird.
-  premium: ["34561659-7e9b-4c76-80a8-082a2b1cc95e"],
-  vip: [],
 };
 
 /** Every product id that grants a membership tier: the four sold plans plus early-bird and legacy ids. */
