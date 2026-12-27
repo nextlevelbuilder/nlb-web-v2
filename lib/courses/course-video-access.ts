@@ -2,6 +2,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { AppDb } from "@/lib/db";
 import { customers, orders, subscriptions, users, type courseVideos } from "@/lib/db/schema";
 import { hasActiveEntitlement } from "@/lib/access/access-facts";
+import { getSepayMembershipStates } from "@/lib/payments/sepay-orders";
 import type { MembershipPlan } from "@/lib/polar";
 import { resolveEffectiveTier } from "@/lib/membership/effective-tier";
 import { toMembershipState } from "@/lib/membership/member-access";
@@ -27,7 +28,7 @@ export interface CanWatchOptions {
  * 1. an active, unexpired `video:<id>` entitlement (a purchase or an operator grant), or
  * 2. a paid (or only partially refunded) order for the video's Polar product placed with the
  *    viewer's email, or
- * 3. a subscription that currently grants a membership tier listed in the course access policy
+ * 3. a subscription or prepaid SePay membership that currently grants a membership tier listed in the course access policy
  *    (Premium and VIP by default). The grant follows the membership resolver used everywhere else:
  *    active or trialing, until `current_period_end` once cancelled, and through the past-due grace
  *    period; early-bird annual products count as their plan.
@@ -76,9 +77,11 @@ export async function canWatchVideo(
     .innerJoin(customers, eq(customers.id, subscriptions.customerId))
     .where(owner);
   const graceDays = getPastDueGraceDays();
-  // Each subscription is judged on its own, so a VIP grant still counts when only Premium is listed and vice versa.
-  return rows.some(({ subscription }) => {
-    const { tier } = resolveEffectiveTier([toMembershipState(subscription)], now, graceDays);
+  const prepaid = await getSepayMembershipStates(db, userId, now);
+  const memberships = [...rows.map(({ subscription }) => toMembershipState(subscription)), ...prepaid];
+  // Each membership is judged on its own, so a VIP grant still counts when only Premium is listed and vice versa.
+  return memberships.some((membership) => {
+    const { tier } = resolveEffectiveTier([membership], now, graceDays);
     return tier !== "none" && plans.includes(tier);
   });
 }
