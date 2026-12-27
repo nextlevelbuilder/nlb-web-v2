@@ -74,9 +74,23 @@ export const EARLYBIRD_MEMBERSHIP_PRODUCT_IDS: Readonly<Record<MembershipPlan, s
   vip: env.POLAR_PRODUCT_VIP_EARLYBIRD_ANNUAL,
 };
 
-/** Every product id that grants a membership tier: the four sold plans plus configured early-bird ids. */
+/**
+ * Products from before the current catalogue that some subscriptions still bill on. Like early-bird,
+ * they grant their plan for entitlement only. The ids exist only in the production Polar organization.
+ */
+export const LEGACY_MEMBERSHIP_PRODUCT_IDS: Readonly<Record<MembershipPlan, readonly string[]>> = {
+  // "Early Birds (Yearly)", priced like Premium early-bird.
+  premium: ["34561659-7e9b-4c76-80a8-082a2b1cc95e"],
+  vip: [],
+};
+
+/** Every product id that grants a membership tier: the four sold plans plus early-bird and legacy ids. */
 export const MEMBERSHIP_ENTITLEMENT_PRODUCT_IDS = new Set<string>(
-  [...MEMBERSHIP_PRODUCT_IDS, ...Object.values(EARLYBIRD_MEMBERSHIP_PRODUCT_IDS)].filter(Boolean)
+  [
+    ...MEMBERSHIP_PRODUCT_IDS,
+    ...Object.values(EARLYBIRD_MEMBERSHIP_PRODUCT_IDS),
+    ...Object.values(LEGACY_MEMBERSHIP_PRODUCT_IDS).flat(),
+  ].filter(Boolean)
 );
 
 /**
