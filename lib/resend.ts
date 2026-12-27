@@ -76,7 +76,7 @@ export async function sendOtpEmail({ email, otp, type }: { email: string; otp: s
       </div>
     `;
 
-    const fromEmail = env.RESEND_FROM_EMAIL || "hello@nextlevelbuilder.io";
+    const fromEmail = env.RESEND_FROM_EMAIL || "hi@nextlevelbuilder.io";
     const result = await resend.emails.send({
       from: `Next Level Builders <${fromEmail}>`,
       to: [email],

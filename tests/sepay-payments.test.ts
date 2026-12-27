@@ -15,6 +15,7 @@ import type { ResolvedCaller } from "@/lib/auth-api-key";
 import { getDb } from "@/lib/db";
 import { courseVideos, entitlements, onboardingJobs, orders, sepayOrders, users } from "@/lib/db/schema";
 import { getMemberTier } from "@/lib/membership/member-access";
+import { canWatchVideo } from "@/lib/courses/course-video-access";
 import { resolveStaticSku, usdToVnd } from "@/lib/payments/sepay-catalog";
 import { extractOrderCode, generateOrderCode, verifySepayAuthorization } from "@/lib/payments/sepay-orders";
 
@@ -191,6 +192,20 @@ describe("SePay webhook", () => {
     // A second transfer for an already-paid code is recorded but grants nothing new.
     expect((await deliver(transfer(body.orderCode, body.amountVnd))).body.outcome).toBe("already_paid");
     expect(discordMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("unlocks course videos for the prepaid period only", async () => {
+    const user = await createUser();
+    signIn(user);
+    const { body } = await checkout({ sku: "vip_annual" });
+    const video = { id: "sepay-membership-video", polarProductId: null };
+    expect(await canWatchVideo(user.id, video, getDb())).toBe(false);
+
+    await deliver(transfer(body.orderCode, body.amountVnd));
+    expect(await canWatchVideo(user.id, video, getDb())).toBe(true);
+    expect(await canWatchVideo(user.id, video, getDb(), { accessPlans: ["premium"] })).toBe(false);
+    const after = new Date((await order(body.orderCode)).validUntil!.getTime() + 1000);
+    expect(await canWatchVideo(user.id, video, getDb(), { now: after })).toBe(false);
   });
 
   it("refuses a different amount, then pays a later exact transfer", async () => {

@@ -1,5 +1,6 @@
 import { Polar } from "@polar-sh/sdk";
 import { env } from "./env";
+import { LEGACY_MEMBERSHIP_PRODUCT_IDS } from "./membership/legacy-products";
 
 export const polar = new Polar({
   accessToken: env.POLAR_ACCESS_TOKEN,
@@ -74,9 +75,13 @@ export const EARLYBIRD_MEMBERSHIP_PRODUCT_IDS: Readonly<Record<MembershipPlan, s
   vip: env.POLAR_PRODUCT_VIP_EARLYBIRD_ANNUAL,
 };
 
-/** Every product id that grants a membership tier: the four sold plans plus configured early-bird ids. */
+/** Every product id that grants a membership tier: the four sold plans plus early-bird and legacy ids. */
 export const MEMBERSHIP_ENTITLEMENT_PRODUCT_IDS = new Set<string>(
-  [...MEMBERSHIP_PRODUCT_IDS, ...Object.values(EARLYBIRD_MEMBERSHIP_PRODUCT_IDS)].filter(Boolean)
+  [
+    ...MEMBERSHIP_PRODUCT_IDS,
+    ...Object.values(EARLYBIRD_MEMBERSHIP_PRODUCT_IDS),
+    ...Object.values(LEGACY_MEMBERSHIP_PRODUCT_IDS).flat(),
+  ].filter(Boolean)
 );
 
 /**

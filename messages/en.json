@@ -162,7 +162,7 @@
       },
       "refundPolicy": {
         "question": "What's the refund policy?",
-        "answer": "Every payment, the first one and each renewal, is covered by a 30-day money-back guarantee, no reason needed. Email hello@nextlevelbuilder.io or reply to your Polar receipt within 30 days of the charge and we refund 100% of it through Polar to your original payment method. The full details are in our Refund Policy."
+        "answer": "Every payment, the first one and each renewal, is covered by a 30-day money-back guarantee, no reason needed. Email hi@nextlevelbuilder.io or reply to your Polar receipt within 30 days of the charge and we refund 100% of it through Polar to your original payment method. The full details are in our Refund Policy."
       },
       "billing": {
         "question": "Who processes my payment, and how does billing work?",
@@ -912,7 +912,7 @@
       "agree": "I agree to the <terms>Terms of Service</terms> and the <refund>Refund Policy</refund>",
       "hint": "Accept the Terms to continue to checkout.",
       "processing": "Opening secure checkout…",
-      "error": "We couldn't start checkout. Please try again or email hello@nextlevelbuilder.io.",
+      "error": "We couldn't start checkout. Please try again or email hi@nextlevelbuilder.io.",
       "dialogTitle": "Confirm your membership",
       "dialogDescription": "Check your plan, accept the Terms, then pay on Polar's secure checkout.",
       "planLabel": "Your plan",
@@ -1144,7 +1144,7 @@
       "desc": "Priority mentor DMs, early access and partner priority, on top of everything in Premium.",
       "note": "You keep your current billing cycle. Polar charges the price difference for the rest of this period right away, and VIP benefits start immediately.",
       "cta": "Upgrade to VIP",
-      "error": "Could not upgrade right now. Try again or email hello@nextlevelbuilder.io.",
+      "error": "Could not upgrade right now. Try again or email hi@nextlevelbuilder.io.",
       "upgrading": "Upgrading…",
       "success": "You are now VIP. Your community access updates within a minute.",
       "rateLimited": "Please wait a few seconds before trying again.",
@@ -1263,7 +1263,7 @@
     "entryDesc": "Share a link, give your buyer a discount and earn commission on first memberships.",
     "entryCta": "Open affiliate dashboard",
     "payoutsNotLive": "Payouts start once our legal and finance review is complete. Commission you earn until then is recorded in your balance.",
-    "suspended": "Your affiliate account is suspended. Your links no longer earn commission. Email hello@nextlevelbuilder.io if you think this is a mistake.",
+    "suspended": "Your affiliate account is suspended. Your links no longer earn commission. Email hi@nextlevelbuilder.io if you think this is a mistake.",
     "loadError": "Your affiliate data could not be loaded. Please reload the page.",
     "join": {
       "title": "Join the affiliate program",

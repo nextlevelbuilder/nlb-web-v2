@@ -21,7 +21,7 @@ export const privacyPolicy: PolicyEntry = {
         {
           heading: "1. Who we are",
           content:
-            'Next Level Builders ("NLB", "we", "us") operates nextlevelbuilder.io and is responsible for the personal data described here. Questions or requests: hello@nextlevelbuilder.io.\n\nThis policy covers the website, memberships, courses, the Build with Us directory, Studio, the API, the MCP server and our emails. Payments are handled by Polar as merchant of record, which is responsible for the payment data it collects under its own privacy policy.',
+            'Next Level Builders ("NLB", "we", "us") operates nextlevelbuilder.io and is responsible for the personal data described here. Questions or requests: hi@nextlevelbuilder.io.\n\nThis policy covers the website, memberships, courses, the Build with Us directory, Studio, the API, the MCP server and our emails. Payments are handled by Polar as merchant of record, which is responsible for the payment data it collects under its own privacy policy.',
         },
         {
           heading: "2. Data we collect",
@@ -56,7 +56,7 @@ export const privacyPolicy: PolicyEntry = {
         {
           heading: "8. Your rights",
           content:
-            "Depending on where you live, you can ask to:\n• access a copy of your personal data;\n• correct inaccurate data;\n• delete your data;\n• receive your data in a portable format;\n• object to or restrict processing based on legitimate interests;\n• withdraw consent where we rely on it.\n\nEmail hello@nextlevelbuilder.io from the address on your account. We reply within 30 days and may need to verify your identity. You can also complain to your local data protection authority.",
+            "Depending on where you live, you can ask to:\n• access a copy of your personal data;\n• correct inaccurate data;\n• delete your data;\n• receive your data in a portable format;\n• object to or restrict processing based on legitimate interests;\n• withdraw consent where we rely on it.\n\nEmail hi@nextlevelbuilder.io from the address on your account. We reply within 30 days and may need to verify your identity. You can also complain to your local data protection authority.",
         },
         {
           heading: "9. Security",
@@ -71,7 +71,7 @@ export const privacyPolicy: PolicyEntry = {
         {
           heading: "11. Changes and contact",
           content:
-            "We will update this policy when our practices change and show the new date at the top. For material changes we will also tell you by email or on the site.\n\nNext Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+            "We will update this policy when our practices change and show the new date at the top. For material changes we will also tell you by email or on the site.\n\nNext Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },
@@ -83,7 +83,7 @@ export const privacyPolicy: PolicyEntry = {
         {
           heading: "1. Chúng tôi là ai",
           content:
-            'Next Level Builders ("NLB", "chúng tôi") vận hành nextlevelbuilder.io và chịu trách nhiệm về dữ liệu cá nhân được mô tả tại đây. Câu hỏi hoặc yêu cầu: hello@nextlevelbuilder.io.\n\nChính sách này áp dụng cho website, gói thành viên, khóa học, thư mục Build with Us, Studio, API, máy chủ MCP và email của chúng tôi. Thanh toán do Polar xử lý với vai trò merchant of record; Polar chịu trách nhiệm về dữ liệu thanh toán mà họ thu thập theo chính sách quyền riêng tư riêng.',
+            'Next Level Builders ("NLB", "chúng tôi") vận hành nextlevelbuilder.io và chịu trách nhiệm về dữ liệu cá nhân được mô tả tại đây. Câu hỏi hoặc yêu cầu: hi@nextlevelbuilder.io.\n\nChính sách này áp dụng cho website, gói thành viên, khóa học, thư mục Build with Us, Studio, API, máy chủ MCP và email của chúng tôi. Thanh toán do Polar xử lý với vai trò merchant of record; Polar chịu trách nhiệm về dữ liệu thanh toán mà họ thu thập theo chính sách quyền riêng tư riêng.',
         },
         {
           heading: "2. Dữ liệu chúng tôi thu thập",
@@ -118,7 +118,7 @@ export const privacyPolicy: PolicyEntry = {
         {
           heading: "8. Quyền của bạn",
           content:
-            "Tùy nơi bạn sinh sống, bạn có thể yêu cầu:\n• truy cập bản sao dữ liệu cá nhân;\n• sửa dữ liệu không chính xác;\n• xóa dữ liệu;\n• nhận dữ liệu ở định dạng có thể chuyển đổi;\n• phản đối hoặc hạn chế xử lý dựa trên lợi ích chính đáng;\n• rút lại sự đồng ý khi chúng tôi dựa vào sự đồng ý đó.\n\nGửi email tới hello@nextlevelbuilder.io từ địa chỉ email của tài khoản. Chúng tôi phản hồi trong 30 ngày và có thể cần xác minh danh tính. Bạn cũng có thể khiếu nại tới cơ quan bảo vệ dữ liệu tại nơi bạn sống.",
+            "Tùy nơi bạn sinh sống, bạn có thể yêu cầu:\n• truy cập bản sao dữ liệu cá nhân;\n• sửa dữ liệu không chính xác;\n• xóa dữ liệu;\n• nhận dữ liệu ở định dạng có thể chuyển đổi;\n• phản đối hoặc hạn chế xử lý dựa trên lợi ích chính đáng;\n• rút lại sự đồng ý khi chúng tôi dựa vào sự đồng ý đó.\n\nGửi email tới hi@nextlevelbuilder.io từ địa chỉ email của tài khoản. Chúng tôi phản hồi trong 30 ngày và có thể cần xác minh danh tính. Bạn cũng có thể khiếu nại tới cơ quan bảo vệ dữ liệu tại nơi bạn sống.",
         },
         {
           heading: "9. Bảo mật",
@@ -133,7 +133,7 @@ export const privacyPolicy: PolicyEntry = {
         {
           heading: "11. Thay đổi và liên hệ",
           content:
-            "Chúng tôi sẽ cập nhật chính sách khi cách xử lý dữ liệu thay đổi và hiển thị ngày cập nhật mới ở đầu trang. Với thay đổi quan trọng, chúng tôi cũng thông báo qua email hoặc trên website.\n\nNext Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+            "Chúng tôi sẽ cập nhật chính sách khi cách xử lý dữ liệu thay đổi và hiển thị ngày cập nhật mới ở đầu trang. Với thay đổi quan trọng, chúng tôi cũng thông báo qua email hoặc trên website.\n\nNext Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },
