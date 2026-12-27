@@ -39,7 +39,7 @@ export const openApiSpec = {
       contact: {
         name: "Next Level Builders",
         url: "https://nextlevelbuilder.io",
-        email: "hello@nextlevelbuilder.io"
+        email: "hi@nextlevelbuilder.io"
       }
     },
     servers: [

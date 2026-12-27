@@ -75,7 +75,7 @@ export const termsPolicy: PolicyEntry = {
         {
           heading: "12. Suspension and termination",
           content:
-            "We may suspend or close an account that breaks these Terms or the community policies, following the process in the Violation Policy. Serious violations such as fraud, harassment or illegal activity may lead to immediate termination.\n\nYou can stop using the services and ask us to delete your account at any time by emailing hello@nextlevelbuilder.io. Cancelling a subscription does not delete your account.",
+            "We may suspend or close an account that breaks these Terms or the community policies, following the process in the Violation Policy. Serious violations such as fraud, harassment or illegal activity may lead to immediate termination.\n\nYou can stop using the services and ask us to delete your account at any time by emailing hi@nextlevelbuilder.io. Cancelling a subscription does not delete your account.",
         },
         {
           heading: "13. Disclaimers",
@@ -99,7 +99,7 @@ export const termsPolicy: PolicyEntry = {
         },
         {
           heading: "17. Contact",
-          content: "Next Level Builders\nWebsite: nextlevelbuilder.io\nEmail: hello@nextlevelbuilder.io",
+          content: "Next Level Builders\nWebsite: nextlevelbuilder.io\nEmail: hi@nextlevelbuilder.io",
         },
       ],
     },
@@ -166,7 +166,7 @@ export const termsPolicy: PolicyEntry = {
         {
           heading: "12. Tạm ngưng và chấm dứt",
           content:
-            "Chúng tôi có thể tạm ngưng hoặc đóng tài khoản vi phạm Điều khoản hoặc quy chế cộng đồng, theo quy trình trong Chính sách xử lý vi phạm. Vi phạm nghiêm trọng như gian lận, quấy rối hoặc hoạt động trái pháp luật có thể bị chấm dứt ngay.\n\nBạn có thể ngừng sử dụng dịch vụ và yêu cầu xóa tài khoản bất kỳ lúc nào qua email hello@nextlevelbuilder.io. Hủy gói đăng ký không đồng nghĩa với xóa tài khoản.",
+            "Chúng tôi có thể tạm ngưng hoặc đóng tài khoản vi phạm Điều khoản hoặc quy chế cộng đồng, theo quy trình trong Chính sách xử lý vi phạm. Vi phạm nghiêm trọng như gian lận, quấy rối hoặc hoạt động trái pháp luật có thể bị chấm dứt ngay.\n\nBạn có thể ngừng sử dụng dịch vụ và yêu cầu xóa tài khoản bất kỳ lúc nào qua email hi@nextlevelbuilder.io. Hủy gói đăng ký không đồng nghĩa với xóa tài khoản.",
         },
         {
           heading: "13. Miễn trừ bảo đảm",
@@ -190,7 +190,7 @@ export const termsPolicy: PolicyEntry = {
         },
         {
           heading: "17. Liên hệ",
-          content: "Next Level Builders\nWebsite: nextlevelbuilder.io\nEmail: hello@nextlevelbuilder.io",
+          content: "Next Level Builders\nWebsite: nextlevelbuilder.io\nEmail: hi@nextlevelbuilder.io",
         },
       ],
     },
