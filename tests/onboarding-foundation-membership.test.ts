@@ -142,6 +142,19 @@ describe("subscription sync ordering", () => {
     expect(resumed.row).toMatchObject({ status: "active", endedAt: null, polarModifiedAt: after(3000) });
   });
 
+  it("stays refunded when the refunded subscription is then set to cancel at period end", async () => {
+    const { id: customerId } = await createCustomer();
+    const sub = snapshot(customerId, { modifiedAt: after(1000) });
+    await applySubscriptionSnapshot(getDb(), sub);
+    await markSubscriptionRefunded(getDb(), sub.polarSubscriptionId, { refundedAt: after(2000), orderCreatedAt: T0 });
+    const canceling = { ...sub, status: "active", cancelAtPeriodEnd: true, modifiedAt: after(3000) };
+    expect((await applySubscriptionSnapshot(getDb(), canceling)).changed).toBe(false);
+    expect(await subscriptionRow(sub.polarSubscriptionId)).toMatchObject({ status: "refunded", endedAt: after(2000) });
+    // Undoing the cancellation means Polar will bill again, so access follows it.
+    await applySubscriptionSnapshot(getDb(), { ...sub, status: "active", cancelAtPeriodEnd: false, modifiedAt: after(4000) });
+    expect(await subscriptionRow(sub.polarSubscriptionId)).toMatchObject({ status: "active", endedAt: null });
+  });
+
   it("keeps access when the refunded order paid for an earlier period or the period is unknown", async () => {
     const customer = await createCustomer();
     const renewed = snapshot(customer.id, { currentPeriodStart: after(365 * DAY), currentPeriodEnd: after(730 * DAY) });
