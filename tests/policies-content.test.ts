@@ -109,7 +109,7 @@ describe("legal facts", () => {
       for (const locale of POLICY_LOCALES) {
         const text = fullText(slug, locale);
         expect(text).toContain("Next Level Builders");
-        expect(text).toContain("hello@nextlevelbuilder.io");
+        expect(text).toContain("hi@nextlevelbuilder.io");
       }
     }
   });

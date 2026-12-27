@@ -91,7 +91,7 @@ export const affiliateAgreementPolicy: PolicyEntry = {
         },
         {
           heading: "14. Contact",
-          content: "Questions about the affiliate program or this Agreement:\n\nNext Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+          content: "Questions about the affiliate program or this Agreement:\n\nNext Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },
@@ -173,7 +173,7 @@ export const affiliateAgreementPolicy: PolicyEntry = {
         },
         {
           heading: "14. Liên hệ",
-          content: "Câu hỏi về chương trình affiliate hoặc Thỏa thuận này:\n\nNext Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+          content: "Câu hỏi về chương trình affiliate hoặc Thỏa thuận này:\n\nNext Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },

@@ -35,7 +35,7 @@ export const refundPolicy: PolicyEntry = {
         {
           heading: "4. How to ask for a refund",
           content:
-            "1. Email hello@nextlevelbuilder.io from the address you used at checkout, or reply to your Polar receipt\n2. Tell us which purchase you want refunded (the order number on the receipt helps)\n3. We confirm within 2 business days and issue the refund through Polar",
+            "1. Email hi@nextlevelbuilder.io from the address you used at checkout, or reply to your Polar receipt\n2. Tell us which purchase you want refunded (the order number on the receipt helps)\n3. We confirm within 2 business days and issue the refund through Polar",
         },
         {
           heading: "5. What happens after a refund",
@@ -64,7 +64,7 @@ export const refundPolicy: PolicyEntry = {
         },
         {
           heading: "10. Contact",
-          content: "Next Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+          content: "Next Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },
@@ -92,7 +92,7 @@ export const refundPolicy: PolicyEntry = {
         {
           heading: "4. Cách yêu cầu hoàn tiền",
           content:
-            "1. Gửi email tới hello@nextlevelbuilder.io từ địa chỉ email đã dùng khi thanh toán, hoặc trả lời email biên nhận của Polar\n2. Cho chúng tôi biết giao dịch bạn muốn hoàn (mã đơn hàng trên biên nhận sẽ giúp xử lý nhanh hơn)\n3. Chúng tôi xác nhận trong 2 ngày làm việc và thực hiện hoàn tiền qua Polar",
+            "1. Gửi email tới hi@nextlevelbuilder.io từ địa chỉ email đã dùng khi thanh toán, hoặc trả lời email biên nhận của Polar\n2. Cho chúng tôi biết giao dịch bạn muốn hoàn (mã đơn hàng trên biên nhận sẽ giúp xử lý nhanh hơn)\n3. Chúng tôi xác nhận trong 2 ngày làm việc và thực hiện hoàn tiền qua Polar",
         },
         {
           heading: "5. Sau khi hoàn tiền",
@@ -121,7 +121,7 @@ export const refundPolicy: PolicyEntry = {
         },
         {
           heading: "10. Liên hệ",
-          content: "Next Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+          content: "Next Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },

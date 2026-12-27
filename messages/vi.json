@@ -162,7 +162,7 @@
       },
       "refundPolicy": {
         "question": "Chính sách hoàn tiền như thế nào?",
-        "answer": "Mọi khoản thanh toán, cả lần đầu và mỗi lần gia hạn, đều được bảo đảm hoàn tiền trong 30 ngày, không cần nêu lý do. Gửi email tới hello@nextlevelbuilder.io hoặc trả lời email biên nhận của Polar trong vòng 30 ngày kể từ ngày bị trừ tiền, chúng tôi sẽ hoàn 100% khoản đó qua Polar về phương thức thanh toán ban đầu. Chi tiết đầy đủ có trong Chính sách hoàn tiền."
+        "answer": "Mọi khoản thanh toán, cả lần đầu và mỗi lần gia hạn, đều được bảo đảm hoàn tiền trong 30 ngày, không cần nêu lý do. Gửi email tới hi@nextlevelbuilder.io hoặc trả lời email biên nhận của Polar trong vòng 30 ngày kể từ ngày bị trừ tiền, chúng tôi sẽ hoàn 100% khoản đó qua Polar về phương thức thanh toán ban đầu. Chi tiết đầy đủ có trong Chính sách hoàn tiền."
       },
       "billing": {
         "question": "Ai xử lý thanh toán và việc tính phí diễn ra thế nào?",
@@ -912,7 +912,7 @@
       "agree": "Tôi đồng ý với <terms>Điều khoản dịch vụ</terms> và <refund>Chính sách hoàn tiền</refund>",
       "hint": "Đồng ý với Điều khoản để tiếp tục thanh toán.",
       "processing": "Đang mở trang thanh toán an toàn…",
-      "error": "Không thể bắt đầu thanh toán. Vui lòng thử lại hoặc email hello@nextlevelbuilder.io.",
+      "error": "Không thể bắt đầu thanh toán. Vui lòng thử lại hoặc email hi@nextlevelbuilder.io.",
       "dialogTitle": "Xác nhận gói thành viên",
       "dialogDescription": "Kiểm tra gói của bạn, đồng ý với Điều khoản, rồi thanh toán an toàn qua Polar.",
       "planLabel": "Gói của bạn",
@@ -1144,7 +1144,7 @@
       "desc": "Ưu tiên DM với Mentor, truy cập sớm và ưu tiên xét duyệt Partner, cộng thêm mọi quyền lợi của Premium.",
       "note": "Bạn giữ nguyên chu kỳ thanh toán hiện tại. Polar thu ngay phần chênh lệch cho thời gian còn lại của kỳ này và quyền lợi VIP có hiệu lực ngay lập tức.",
       "cta": "Nâng cấp lên VIP",
-      "error": "Chưa thể nâng cấp lúc này. Hãy thử lại hoặc email hello@nextlevelbuilder.io.",
+      "error": "Chưa thể nâng cấp lúc này. Hãy thử lại hoặc email hi@nextlevelbuilder.io.",
       "upgrading": "Đang nâng cấp…",
       "success": "Bạn đã là thành viên VIP. Quyền truy cập cộng đồng sẽ được cập nhật trong vòng một phút.",
       "rateLimited": "Vui lòng đợi vài giây rồi thử lại.",
@@ -1263,7 +1263,7 @@
     "entryDesc": "Chia sẻ link, tặng người mua giảm giá và nhận hoa hồng từ gói thành viên đầu tiên.",
     "entryCta": "Mở bảng điều khiển affiliate",
     "payoutsNotLive": "Việc chi trả bắt đầu sau khi chúng tôi hoàn tất rà soát pháp lý và tài chính. Hoa hồng phát sinh trước đó vẫn được ghi nhận vào số dư của bạn.",
-    "suspended": "Tài khoản affiliate của bạn đang bị tạm ngưng. Các link không còn tạo hoa hồng. Email hello@nextlevelbuilder.io nếu bạn cho rằng đây là nhầm lẫn.",
+    "suspended": "Tài khoản affiliate của bạn đang bị tạm ngưng. Các link không còn tạo hoa hồng. Email hi@nextlevelbuilder.io nếu bạn cho rằng đây là nhầm lẫn.",
     "loadError": "Không tải được dữ liệu affiliate. Vui lòng tải lại trang.",
     "join": {
       "title": "Tham gia chương trình affiliate",

@@ -27,7 +27,7 @@ export const policyUiCopy: Record<PolicyLocale, PolicyUiCopy> = {
     backToOverview: "Back to overview",
     onThisPage: "On this page",
     allPolicies: "All policies",
-    questions: "Questions about a policy? Email hello@nextlevelbuilder.io.",
+    questions: "Questions about a policy? Email hi@nextlevelbuilder.io.",
   },
   vi: {
     title: "Chính sách & Quy chế",
@@ -40,6 +40,6 @@ export const policyUiCopy: Record<PolicyLocale, PolicyUiCopy> = {
     backToOverview: "Quay lại tổng quan",
     onThisPage: "Trong trang này",
     allPolicies: "Tất cả chính sách",
-    questions: "Có câu hỏi về chính sách? Gửi email tới hello@nextlevelbuilder.io.",
+    questions: "Có câu hỏi về chính sách? Gửi email tới hi@nextlevelbuilder.io.",
   },
 };

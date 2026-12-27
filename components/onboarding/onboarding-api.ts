@@ -3,7 +3,7 @@ import type { CommunityProvider, CommunityTarget } from '@/lib/community/types';
 
 export type { OnboardingStatus, ProfileSummary, CommunityProvider, CommunityTarget };
 
-export const ONBOARDING_SUPPORT_EMAIL = 'hello@nextlevelbuilder.io';
+export const ONBOARDING_SUPPORT_EMAIL = 'hi@nextlevelbuilder.io';
 
 /** Error codes the Discord callback appends as `?error=` on the onboarding page. */
 export const DISCORD_ERROR_CODES = [

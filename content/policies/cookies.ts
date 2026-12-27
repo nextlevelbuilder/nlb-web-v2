@@ -67,7 +67,7 @@ export const cookiesPolicy: PolicyEntry = {
         {
           heading: "9. Changes and contact",
           content:
-            "If we add or change a cookie, we will update this page and its date first.\n\nNext Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+            "If we add or change a cookie, we will update this page and its date first.\n\nNext Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },
@@ -120,7 +120,7 @@ export const cookiesPolicy: PolicyEntry = {
         {
           heading: "9. Thay đổi và liên hệ",
           content:
-            "Nếu thêm hoặc thay đổi cookie, chúng tôi sẽ cập nhật trang này và ngày cập nhật trước.\n\nNext Level Builders · nextlevelbuilder.io · hello@nextlevelbuilder.io",
+            "Nếu thêm hoặc thay đổi cookie, chúng tôi sẽ cập nhật trang này và ngày cập nhật trước.\n\nNext Level Builders · nextlevelbuilder.io · hi@nextlevelbuilder.io",
         },
       ],
     },
