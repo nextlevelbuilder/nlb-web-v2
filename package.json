@@ -41,6 +41,7 @@
     "clsx": "^2.1.1",
     "dewee-webchat": "0.4.1",
     "drizzle-orm": "^0.45.2",
+    "fflate": "0.8.2",
     "framer-motion": "^11.11.17",
     "gsap": "~3.12.5",
     "jose": "6.2.3",

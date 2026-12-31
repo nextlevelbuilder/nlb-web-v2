@@ -1,6 +1,6 @@
 /** OpenAPI paths of the account operator domains: users and organizations, membership, commerce (`/api/v1/operator`). */
 import { ORDER_REFUND_REASONS } from "@/lib/commerce/order-refunds";
-import { int, object, op, ref, str } from "./operator-openapi-shared";
+import { errors, envelope, int, object, op, ref, str } from "./operator-openapi-shared";
 
 const pathId = (name: string) => ({ name, in: "path", required: true, schema: str });
 const limitParam = { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } };
@@ -10,7 +10,36 @@ const time = { type: "string", format: "date-time" };
 const nullableTime = { type: ["string", "null"], format: "date-time" };
 const featureKey = { type: "string", pattern: "^(video|live:replay):[A-Za-z0-9_-]{1,100}$", description: "`video:<id>` or `live:replay:<eventId>`" };
 
+const polarPaths = Object.fromEntries(["orders", "invoices"].map(kind => [
+  `/api/v1/operator/commerce/polar/${kind}`,
+  { get: {
+    ...op(`Export Polar ${kind}`, "Requires admin plus commerce:manage. Inclusive order dates in Asia/Ho_Chi_Minh. Amounts are currency minor units. Follow nextPage until null. ZIP contains orders.json, orders.csv and manifest.json. The invoices export adds invoices.csv and available PDF files. Download requires the same authorization.", {
+      params: [
+        ...["from", "to"].map(name => ({ name, in: "query", required: true, schema: { type: "string", format: "date" } })),
+        { name: "page", in: "query", schema: { ...int, minimum: 1, maximum: 1000000, default: 1 } },
+        { name: "limit", in: "query", schema: { ...int, minimum: 1, maximum: 20, default: 20 } },
+        { name: "format", in: "query", schema: { ...str, enum: ["json", "zip"], default: "json" } },
+      ],
+    }),
+    operationId: kind === "orders" ? "exportPolarOrders" : "exportPolarInvoices",
+    responses: {
+      "200": { description: "One page of orders or its ZIP archive", content: {
+        ...envelope(object({ page: int, total: int, nextPage: { type: ["integer", "null"] }, downloadPath: str,
+          rows: { type: "array", items: object({
+            id: str, created_at: time, status: str, paid: { type: "boolean" }, customer_email: str, product: str,
+            currency: str, subtotal: int, discount: int, tax: int, total: int, refunded: int, billing_reason: str,
+            invoice_number: { type: ["string", "null"] }, is_invoice_generated: { type: "boolean" }, pdf: { type: ["string", "null"] },
+          }) },
+        })),
+        "application/zip": { schema: { type: "string", format: "binary" } },
+      } },
+      ...errors(400, 401, 403, 422, 502, 503),
+    },
+  } },
+]));
+
 export const accountPaths: Record<string, unknown> = {
+  ...polarPaths,
   "/api/v1/operator/users": {
     get: op("Search accounts", "Newest first; `?q=` matches the id exactly or an email/name prefix. Needs `users:manage`.", {
       params: [qParam, limitParam],

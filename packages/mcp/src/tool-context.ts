@@ -158,6 +158,8 @@ export const AFFILIATE_OPERATOR_WRITE_TOOLS = [
  * `<domain>:manage` grant on every call, so seeing a tool never implies the caller may use it.
  */
 export const PLATFORM_OPERATOR_READ_TOOLS = [
+  "operator_commerce_export_orders",
+  "operator_commerce_export_invoices",
   "operator_commerce_list_orders",
   "operator_commerce_get_order",
   "operator_commerce_list_subscriptions",

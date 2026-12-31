@@ -39,6 +39,7 @@ export interface OperatorContext {
 export interface OperatorFlowOptions<P extends OperatorActionPlan> {
   request: Request;
   domain: OperatorDomain;
+  adminOnly?: boolean;
   /** Dotted operator action, e.g. `courses.video.publish`. */
   action: string;
   /** Runs right after the preflight, so a refusal here still tells a non-operator nothing. */
@@ -54,10 +55,10 @@ export async function runOperatorFlow<P extends OperatorActionPlan>(options: Ope
   const now = new Date();
   const { caller, subject } = await resolveLiveSubject(options.request, db, "mcp:operator");
 
-  const preflight = await authorize({ subject, action: "manage", resource: { kind: "operator", domain }, context: { now } }, { db });
+  const preflight = await authorize({ subject, action: "manage", resource: { kind: "operator", domain, adminOnly: options.adminOnly }, context: { now } }, { db });
   if (!preflight.allow || !caller || !subject.userId) {
     // Writes the deny audit row and throws; the explicit throw covers a grant that appeared in between.
-    await requireOperator({ db, subject, domain, action: options.action, resource: `operator:${domain}`, args: {}, now });
+    await requireOperator({ db, subject, domain, adminOnly: options.adminOnly, action: options.action, resource: `operator:${domain}`, args: {}, now });
     throw denyError(preflight.allow ? "unauthenticated" : preflight.reason);
   }
 
@@ -68,6 +69,7 @@ export async function runOperatorFlow<P extends OperatorActionPlan>(options: Ope
     db,
     subject,
     domain,
+    adminOnly: options.adminOnly,
     action: options.action,
     resource: plan.resource,
     args: plan.args,

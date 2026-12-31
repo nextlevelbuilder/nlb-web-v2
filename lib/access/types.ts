@@ -37,7 +37,7 @@ export type AccessResource =
   | { kind: "builder_league" }
   /** A public leaderboard: `directory` (product rankings) or a Builder League board key. */
   | { kind: "leaderboard"; board: string }
-  | { kind: "operator"; domain: OperatorDomain };
+  | { kind: "operator"; domain: OperatorDomain; adminOnly?: boolean };
 
 export type AccessAction =
   | "read"

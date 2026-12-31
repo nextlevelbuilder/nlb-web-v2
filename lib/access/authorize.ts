@@ -70,7 +70,10 @@ async function decide(input: AuthorizeInput, deps: AuthorizeDeps): Promise<Acces
   if (!user) return deny("unauthenticated");
   if (user.banned) return deny("banned");
 
-  if (resource.kind === "operator") return decideOperator(db, subject, userId, resource.domain);
+  if (resource.kind === "operator") {
+    if (resource.adminOnly && user.role !== "admin") return deny("missing_capability");
+    return decideOperator(db, subject, userId, resource.domain);
+  }
   if (!hasMemberScopeFor(subject, action)) return deny("insufficient_scope");
   if (isPublic) return PUBLIC;
 

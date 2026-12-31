@@ -27,5 +27,6 @@ Docs own the **why** and the **where**. Behaviour lives in code: each page links
 Other authority surfaces:
 - Root [`README.md`](../README.md): product overview, stack and public toolkit links.
 - [`scripts/migrate/README.md`](../scripts/migrate/README.md): migration commands.
+- [`/openapi.json`](https://nextlevelbuilder.io/openapi.json) lists all HTTP API routes, including site integrations and feature-gated operations. See [Polar exports](toolkits/mcp.md#polar-exports) for the administrator workflow.
 - `/api/openapi.json` (built by [`lib/openapi.ts`](../lib/openapi.ts)): the REST contract, rendered at `/api-docs`.
 - `plans/`: plans and reports. They are dated records, not current authority.

@@ -254,7 +254,7 @@ Returns the signed-in member's onboarding status from `GET /api/v1/onboarding-st
 
 ### 20. NLB Live operator tools
 
-For platform operators who hold the `live:manage` grant. Every tool needs `mcp:operator` and calls `/api/v1/live-admin/*` as the signed-in operator. These routes stay out of the public OpenAPI document while `PUBLISH_LIVE_OPENAPI` is `false` ([`lib/openapi.ts`](../../lib/openapi.ts)).
+For platform operators who hold the `live:manage` grant. Every tool needs `mcp:operator` and calls `/api/v1/live-admin/*` as the signed-in operator. These routes stay out of `/api/openapi.json` while `PUBLISH_LIVE_OPENAPI` is `false` ([`lib/openapi.ts`](../../lib/openapi.ts)).
 
 - **Who gets the scope**: clients ask for every advertised scope, but the authorization server grants `mcp:operator` only to a user with an unrevoked `platform_operators` row ([`lib/mcp-oauth-config.ts`](../../lib/mcp-oauth-config.ts)). Members get a token without it and a `403 insufficient_scope` on these tools. An operator who is granted later must reconnect the client. A client registered before the scope existed keeps its old scope list, so the operator removes the server from the client and adds it again to register afresh. A code issued after a grant is revoked lacks the scope; refresh tokens keep their scope until they expire (30 days).
 - **Checks on every call**: the web still checks the operator grant, so a revoked operator is refused even with an older token. API keys are refused. Every call, allowed or denied, is written to the operator audit trail.
@@ -349,6 +349,8 @@ For platform operators. Every tool needs `mcp:operator` and calls `/api/v1/opera
 
 | Tool | Route |
 |---|---|
+| `operator_commerce_export_orders` | `GET /api/v1/operator/commerce/polar/orders` (admin only) |
+| `operator_commerce_export_invoices` | `GET /api/v1/operator/commerce/polar/invoices` (admin only) |
 | `operator_commerce_list_orders` | `GET /api/v1/operator/commerce/orders` (`user_id`, `status`, `limit`) |
 | `operator_commerce_get_order` | `GET …/commerce/orders/{id}` |
 | `operator_commerce_list_subscriptions` · `operator_commerce_get_subscription` | `GET …/commerce/subscriptions` (`user_id`, `customer_id`, `status`) · `GET …/commerce/subscriptions/{id}` |
@@ -364,3 +366,11 @@ For platform operators. Every tool needs `mcp:operator` and calls `/api/v1/opera
 | `operator_directory_list_moderation` | `GET …/directory/moderation` (`open`, `in_review`, `decided`) |
 | `operator_approvals_list` · `operator_approvals_request` | `GET` · `POST /api/v1/operator/approvals?domain=` |
 | `operator_approvals_get` · `operator_approvals_decide` | `GET …/approvals/{id}?domain=` · `POST …/approvals/{id}/decision?domain=` |
+
+### Polar exports
+
+Both tools require the current admin role and an active `commerce:manage` grant. Use a session or an OAuth connection with `mcp:operator`. API keys are refused.
+
+Pass `from` and `to` as inclusive order creation dates in Vietnam (UTC+7), for example `2026-11-26` and `2026-12-31`. Results come directly from Polar, oldest first, including unpaid and refunded orders. Amounts are in minor units. Keep the same dates and `limit` (1�20, default 20) and request each `nextPage` until null. A request reads live data again, so use a closed period for reconciliation.
+
+Open each returned `downloadPath` on the same site in an authorized session, or use the matching HTTP endpoint with `format=zip`. Each ZIP contains the page manifest, orders JSON and CSV. The invoices ZIP adds the invoice CSV and generated PDFs. Check `is_invoice_generated` for missing documents. This read never generates new invoices. If a download fails, retry with a smaller page size from page one. Keep archives private because they include customer details.
