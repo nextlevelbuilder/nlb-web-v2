@@ -25,6 +25,8 @@ const MEMBER_PATHS = [
 ];
 
 const OPERATOR_PATHS = [
+  "/api/v1/affiliate-admin/jobs",
+  "/api/v1/affiliate-admin/bank-refunds",
   "/api/v1/affiliate-admin/withdrawals",
   "/api/v1/affiliate-admin/sharing",
   "/api/v1/affiliate-admin/rules",

@@ -206,7 +206,7 @@ const REVERSAL_ORDER = ["pending", "held", "available"] as const;
  * conversion holds in `bucket` (the last step takes the rest). Concurrent events with different
  * targets therefore converge on the largest target and never over-reverse.
  */
-function reversalStep(db: AppDb, conversionId: string, target: number, bucket: (typeof REVERSAL_ORDER)[number], now: Date) {
+export function reversalStep(db: AppDb, conversionId: string, target: number, bucket: (typeof REVERSAL_ORDER)[number], now: Date) {
   const owed = sql`max(${target} - ${reversedTotalSql(sql`c.id`)}, 0)`;
   const amount = bucket === "available" ? owed : sql`min(${owed}, max(${bucketBalanceSql("conversion", sql`c.id`, bucket)}, 0))`;
   return ledgerInsertSelect(

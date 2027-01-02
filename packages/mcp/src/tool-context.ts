@@ -138,6 +138,7 @@ export const AFFILIATE_MEMBER_WRITE_TOOLS = [
  * affiliate operator grant on every call.
  */
 export const AFFILIATE_OPERATOR_READ_TOOLS = [
+  "affiliate_admin_get_jobs",
   "affiliate_admin_get_sharing",
   "affiliate_admin_get_rules",
   "affiliate_admin_preview_rules",
@@ -156,6 +157,9 @@ export const AFFILIATE_OPERATOR_READ_TOOLS = [
  * batches, marking items paid, revealing payee details and ledger adjustments are deliberately not tools.
  */
 export const AFFILIATE_OPERATOR_WRITE_TOOLS = [
+  "affiliate_admin_retry_fx",
+  "affiliate_admin_mature_due",
+  "affiliate_admin_requeue_email",
   "affiliate_admin_hold_conversion",
   "affiliate_admin_release_conversion",
   "affiliate_admin_create_batch",

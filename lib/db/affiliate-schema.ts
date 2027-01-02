@@ -315,3 +315,12 @@ export const affiliateQuotes = sqliteTable("affiliate_quotes",{
  createdAt:integer("created_at").notNull(),expiresAt:integer("expires_at").notNull(),confirmedAt:integer("confirmed_at"),
  discountId:text("discount_id"),orderId:text("order_id").unique(),settledAt:integer("settled_at"),fxId:text("fx_id"),review:text("review")
 });
+
+export const affiliateBankRefunds=sqliteTable("affiliate_bank_refunds",{
+ id:text("id").primaryKey(),
+ conversionId:text("conversion_id").notNull().references(()=>affiliateConversions.id),
+ ref:text("ref").notNull(),previousVnd:integer("previous_vnd").notNull(),amountVnd:integer("amount_vnd").notNull(),
+ reversedUsd:integer("reversed_usd").notNull(),refundedUsd:integer("refunded_usd").notNull(),
+ requestedBy:text("requested_by").notNull(),reason:text("reason").notNull(),expiresAt:integer("expires_at").notNull(),
+ decidedBy:text("decided_by"),decidedAt:integer("decided_at")
+});

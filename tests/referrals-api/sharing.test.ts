@@ -48,13 +48,50 @@ it("requires two operators to publish, then enrolls an invited owner with a priv
   const info = (await (await GET(getRequest(path))).json()).data;
   expect(info.links).toHaveLength(1);
   expect(info.listed).toBe(false);
-  expect((await split(jsonRequest(path,"PATCH",{listed:true}))).status).toBe(200);
+  expect((await split(jsonRequest(path, "PATCH", { listed: true }))).status).toBe(200);
   expect((await (await GET(getRequest(path))).json()).data.listed).toBe(true);
-  expect((await GET(getRequest(path+"?format=csv"))).headers.get("content-type")).toMatch(/csv/);
+  expect((await GET(getRequest(path + "?format=csv"))).headers.get("content-type")).toMatch(/csv/);
   const write = (linkId: string) => split(jsonRequest(path, "PATCH", { linkId, s: 3500, version: 0 }));
   expect((await write("foreign")).status).toBe(404);
   expect((await write(info.links[0].linkId)).status).toBe(200);
   expect((await write(info.links[0].linkId)).status).toBe(409);
   const quote = await preview(getRequest(path + "/preview?priceMinor=10000&s=5000"));
   expect((await quote.json()).data).toMatchObject({ discount: 2800, commission: 800, buyerPays: 7200 });
+});
+
+it("requeues only failed notifications, keeps recipients private and separates operator capabilities", async () => {
+  const jobs = await import("@/app/api/v1/affiliate-admin/jobs/route");
+  const refunds = await import("@/app/api/v1/affiliate-admin/bank-refunds/route");
+  const ops = await seedOperator(["affiliate:manage"]);
+  const finance = await seedOperator(["affiliate:manage", "commerce:manage"]);
+  const db = getDb();
+  await db.run(
+    sql`insert into affiliate_email_outbox(event_key,affiliate_id,kind,attempts,dead_at) values('event-test','aff','approved',5,123)`,
+  );
+  const path = "/api/v1/affiliate-admin/jobs";
+  const refundPath = "/api/v1/affiliate-admin/bank-refunds";
+  setCaller(asCaller(ops, "session"));
+  expect((await refunds.GET(getRequest(refundPath))).status).toBe(403);
+  const info = (await (await jobs.GET(getRequest(path))).json()).data;
+  expect(info.failed).toEqual([{ eventKey: "event-test", kind: "approved", attempts: 5, failedAt: 123 }]);
+  const key = { "idempotency-key": "retry-email-test" };
+  const retry = () => jobs.POST(jsonRequest(path, "POST", { job: "email", eventKey: "event-test" }, key));
+  expect((await (await retry()).json()).data.requeued).toBe(1);
+  expect((await (await retry()).json()).data.requeued).toBe(1);
+  expect((await (await jobs.GET(getRequest(path))).json()).data.failed).toEqual([]);
+  expect(await db.all(sql`select * from commission_ledger`)).toHaveLength(0);
+  setCaller(asCaller(finance, "session"));
+  expect((await refunds.GET(getRequest(refundPath))).status).toBe(200);
+  expect(
+    (
+      await refunds.POST(
+        jsonRequest(
+          refundPath,
+          "POST",
+          { conversionId: "unsettled", amountVnd: 5000, reason: "review", ref: "TEST-REF" },
+          { "idempotency-key": "review-test" },
+        ),
+      )
+    ).status,
+  ).toBe(404);
 });
