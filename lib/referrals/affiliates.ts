@@ -1,3 +1,5 @@
+import { policy } from "./sharing";
+import { isReferralV2Enabled } from "./referral-env";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { AppDb } from "@/lib/db";
 import { affiliateConversions, affiliates, customers, subscriptions, users } from "@/lib/db/schema";
@@ -44,6 +46,11 @@ export async function enrollAffiliate(db: AppDb, userId: string, input: { termsV
     throw new ReferralError(422, "terms_not_accepted", `Accept the Affiliate Agreement version ${rules.termsVersion}`);
   }
   await assertEligibleUser(db, userId);
+  if(isReferralV2Enabled()){
+    if(!await qualifiesForSharing(db,userId,(await policy(db)).settings.invitations)) throw new ReferralError(403,"account_not_eligible","A paid order or invitation is required");
+    const [accepted]=await db.update(affiliates).set({termsVersion:rules.termsVersion,termsAcceptedAt:now,updatedAt:now}).where(and(eq(affiliates.userId,userId),eq(affiliates.status,"active"),sql`terms_version<>${rules.termsVersion}`)).returning();
+    if(accepted)return accepted;
+  }
   try {
     const [row] = await db
       .insert(affiliates)
@@ -171,4 +178,11 @@ export async function setAffiliateStatus(
   if (row) return row;
   if (!(await findAffiliateById(db, affiliateId))) throw new ReferralError(404, "not_found", "Affiliate not found");
   throw new ReferralError(409, "invalid_transition", input.status === "suspended" ? "Only active affiliates can be suspended" : "Only suspended affiliates can be reinstated");
+}
+
+export async function qualifiesForSharing(db:AppDb,userId:string,invitations:string[]){
+ if(invitations.includes(userId))return true;
+    const paid=await db.get(sql`select 1 from orders o join customers c on o.customer_id=c.id where c.user_id=${userId} and o.status in ('paid','completed','partially_refunded') and cast(o.amount as real)>0
+      union all select 1 from sepay_orders where user_id=${userId} and status='paid' and amount_vnd>0 limit 1`);
+return Boolean(paid);
 }

@@ -48,7 +48,10 @@ describe("builder league cron", () => {
   });
 
   it("publishes provisional snapshots, confirms unchanged earlier ones, catches up idempotently, then freezes the final ones", async () => {
-    const early = await ensureYearSnapshot(t.db, "u1", 2026, local(2026, 12, 20));
+    const earlyDate = local(2026, 12, 20);
+    const early = await ensureYearSnapshot(t.db, "u1", 2026, earlyDate);
+    // The insert defaults to wall time. This scenario requires a row stored before the cutoff.
+    await t.db.update(yearlySnapshots).set({ createdAt: earlyDate }).where(eq(yearlySnapshots.id, early.snapshot.id));
     const first = await runBuilderLeagueCron(env, "0 * * * *", local(2026, 12, 31, 1), t.db);
     expect(first.errors).toEqual([]);
     expect(first.yearSnapshots).toEqual({ year: 2026, status: "provisional", created: 1, pending: 0 });

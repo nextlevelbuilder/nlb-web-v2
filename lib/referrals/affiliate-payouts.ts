@@ -5,7 +5,7 @@
  * system and records each transfer with its external reference. Recording is gated by
  * `AFFILIATE_PAYOUTS_ENABLED` until the legal/finance review is signed off.
  */
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { AppDb } from "@/lib/db";
 import {
   affiliatePayoutBatches,
@@ -22,7 +22,7 @@ import { matureDueConversions } from "./affiliate-conversions";
 import { payoutAmounts } from "./program-math";
 import { getActiveRules, withholdingFrom, type ActiveRules } from "./program-rules";
 import { ReferralError, referralInvalid, referralNotFound } from "./referral-errors";
-import { isAffiliatePayoutsEnabled } from "./referral-env";
+import { isAffiliatePayoutsEnabled, isReferralV2Enabled } from "./referral-env";
 import { instrumentHashFor } from "./risk-signals";
 import type { PayeeResidency, PayeeType, PayoutMethodType, ProgramRules } from "./types";
 
@@ -84,15 +84,31 @@ export async function setPayoutMethod(db: AppDb, affiliateId: string, input: Pay
   }
   const sealedDetails = await encryptSecret(JSON.stringify(details), undefined, payoutDetailsAad(affiliateId));
   const instrumentHash = await instrumentHashFor(type, details);
-  await db
-    .update(affiliatePayoutMethods)
-    .set({ status: "archived", updatedAt: now })
-    .where(and(eq(affiliatePayoutMethods.affiliateId, affiliateId), eq(affiliatePayoutMethods.status, "active")));
-  const [row] = await db
-    .insert(affiliatePayoutMethods)
-    .values({ affiliateId, type, sealedDetails, displayHint, payeeType, residency, instrumentHash, createdAt: now, updatedAt: now })
-    .returning();
+  const id = crypto.randomUUID();
+  const [[row]] = await db.batch([
+    db.insert(affiliatePayoutMethods)
+      .values({ id, affiliateId, type, sealedDetails, displayHint, payeeType, residency, instrumentHash, createdAt: now, updatedAt: now })
+      .returning(),
+    archiveMethods(db, affiliateId, now, id),
+  ]).catch(methodError);
   return row;
+}
+
+function archiveMethods(db: AppDb, affiliateId: string, now: Date, keepId?: string) {
+  return db.update(affiliatePayoutMethods)
+    .set({ status: "archived", updatedAt: now })
+    .where(and(eq(affiliatePayoutMethods.affiliateId, affiliateId), eq(affiliatePayoutMethods.status, "active"), keepId ? ne(affiliatePayoutMethods.id, keepId) : undefined));
+}
+
+function methodError(error: unknown): never {
+  if (String(error instanceof Error ? error.cause ?? error : error).includes("reserved payout method")) {
+    throw new ReferralError(409, "conflict", "Cancel or reconcile existing withdrawals before replacing the payout method");
+  }
+  throw error;
+}
+
+export async function disablePayoutMethod(db: AppDb, affiliateId: string, now: Date) {
+  await archiveMethods(db, affiliateId, now).catch(methodError);
 }
 
 export async function activePayoutMethod(db: AppDb, affiliateId: string): Promise<PayoutMethodRow | null> {
@@ -309,6 +325,7 @@ function lockPayeeStatements(db: AppDb, input: { batchId: string; currency: stri
  * A batch that ends up with no item is removed and the call fails with `nothing_to_pay`.
  */
 export async function createPayoutBatch(db: AppDb, periodInput: unknown, actorUserId: string, now = new Date()): Promise<{ batch: PayoutBatchRow; items: PayoutItemRow[] }> {
+  if (isReferralV2Enabled()) throw new ReferralError(409, "invalid_transition", "Process member withdrawal requests instead");
   const period = assertClosedPeriod(periodInput, now);
   const [open] = await db
     .select({ id: affiliatePayoutBatches.id })
@@ -374,6 +391,8 @@ export async function approvePayoutBatch(db: AppDb, batchId: string, input: { ac
 /** Refuses approval of a batch that is not a draft, before any approval is consumed. */
 export async function assertBatchApprovable(db: AppDb, batchId: string): Promise<PayoutBatchRow> {
   const { batch } = await getPayoutBatch(db, batchId);
+  if (batchId.startsWith("wd_") && !(await db.get(sql`select id from affiliate_withdrawals where id=${batchId} and status='pending'`)))
+    throw new ReferralError(409, "invalid_transition", "Withdrawal must be pending");
   if (batch.status !== "draft") throw new ReferralError(409, "invalid_transition", "Only draft batches can be approved");
   return batch;
 }
@@ -394,6 +413,7 @@ export interface MarkPaidInput {
  * an agent cannot record the same payout twice.
  */
 export async function markPayoutItemPaid(db: AppDb, itemId: string, input: MarkPaidInput, actorUserId: string, now = new Date()): Promise<PayoutItemRow> {
+  if (itemId.startsWith("wd_")) throw new ReferralError(409, "invalid_transition", "Withdrawal requires receipt and reconciliation");
   if (!isAffiliatePayoutsEnabled()) throw new ReferralError(403, "payouts_disabled", "Recording payouts is disabled until the finance review is complete");
   const externalReference = typeof input.externalReference === "string" ? input.externalReference.trim() : "";
   if (!/^[A-Za-z0-9._:/-]{4,120}$/.test(externalReference)) throw referralInvalid("externalReference must be the transfer id from the provider");
@@ -480,6 +500,7 @@ export async function markPayoutItemPaid(db: AppDb, itemId: string, input: MarkP
  * cancelled. A cancelled batch frees its period for a new batch.
  */
 export async function cancelPayoutBatch(db: AppDb, batchId: string, actorUserId: string, now = new Date()): Promise<PayoutBatchRow> {
+  if (batchId.startsWith("wd_")) throw new ReferralError(409, "invalid_transition", "Use withdrawal cancellation or reconciliation");
   const { batch, items } = await getPayoutBatch(db, batchId);
   if (items.some((item) => item.status === "paid")) throw new ReferralError(409, "invalid_transition", "A batch with recorded payments cannot be cancelled");
   const [cancelled] = await db.batch([

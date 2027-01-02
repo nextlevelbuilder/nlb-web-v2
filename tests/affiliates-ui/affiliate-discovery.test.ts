@@ -81,7 +81,7 @@ function placeholders(text: string): string[] {
 }
 
 describe("affiliate copy", () => {
-  it.each(["affiliates", "affiliateAccount", "affiliateCheckout"] as const)("%s has the same keys and placeholders in EN and VI", (namespace) => {
+  it.each(["affiliates", "affiliateAccount", "affiliateCheckout", "affiliateSharing"] as const)("%s has the same keys and placeholders in EN and VI", (namespace) => {
     const enTree = (enMessages as unknown as Record<string, Tree>)[namespace];
     const viTree = (viMessages as unknown as Record<string, Tree>)[namespace];
     const enKeys = keyPaths(enTree);

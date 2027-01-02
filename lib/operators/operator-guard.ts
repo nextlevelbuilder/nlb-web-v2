@@ -51,6 +51,7 @@ export interface RequireOperatorInput {
   db: AppDb;
   subject: AccessSubject;
   domain: OperatorDomain;
+  adminOnly?: boolean;
   /** Dotted operator action, e.g. `live.event.create` or `live.ticket.refund`. */
   action: string;
   /** Canonical resource string the action targets, e.g. `live:event:<id>`. */
@@ -108,7 +109,7 @@ export async function requireOperator(input: RequireOperatorInput): Promise<Oper
   };
 
   const decision = await authorize(
-    { subject, action: "manage", resource: { kind: "operator", domain }, context: { now } },
+    { subject, action: "manage", resource: { kind: "operator", domain, adminOnly: input.adminOnly }, context: { now } },
     { db }
   );
   if (!decision.allow) return refuse(denyError(decision.reason));

@@ -147,7 +147,7 @@ export const affiliateConversions = sqliteTable(
     id: id(),
     attributionId: text("attribution_id").notNull().unique(),
     affiliateId: text("affiliate_id").notNull(),
-    buyerUserId: text("buyer_user_id").notNull().unique(),
+    buyerUserId: text("buyer_user_id").notNull(),
     polarOrderId: text("polar_order_id").notNull().unique(),
     polarProductId: text("polar_product_id").notNull(),
     currency: text("currency").notNull(),
@@ -167,7 +167,7 @@ export const affiliateConversions = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("affiliate_conversions_affiliate_idx").on(t.affiliateId, t.status), index("affiliate_conversions_matures_idx").on(t.status, t.maturesAt)]
+  (t) => [uniqueIndex("affiliate_conversions_buyer_user_id_unique").on(t.buyerUserId).where(sql`substr(attribution_id, 1, 3) <> 'v2:'`), index("affiliate_conversions_affiliate_idx").on(t.affiliateId, t.status), index("affiliate_conversions_matures_idx").on(t.status, t.maturesAt)]
 );
 
 /** Append-only financial ledger (see the module comment). */
@@ -307,3 +307,11 @@ export const affiliateDevices = sqliteTable(
   },
   (t) => [uniqueIndex("affiliate_devices_affiliate_device").on(t.affiliateId, t.deviceHash), index("affiliate_devices_device_idx").on(t.deviceHash)]
 );
+
+/** Server quote; snapshot is immutable once inserted. */
+export const affiliateQuotes = sqliteTable("affiliate_quotes",{
+ id:text("id").primaryKey(),affiliateId:text("affiliate_id").notNull().references(()=>affiliates.id),
+ buyerId:text("buyer_id").notNull(),provider:text("provider").notNull(),snapshot:text("snapshot").notNull(),
+ createdAt:integer("created_at").notNull(),expiresAt:integer("expires_at").notNull(),confirmedAt:integer("confirmed_at"),
+ discountId:text("discount_id"),orderId:text("order_id").unique(),settledAt:integer("settled_at"),fxId:text("fx_id"),review:text("review")
+});

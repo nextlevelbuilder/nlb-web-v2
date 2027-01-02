@@ -20,7 +20,7 @@ import {
 import { isOnboardingV2Enabled } from "@/lib/onboarding/flags";
 import { enqueueAccessReconcile, enqueueJob } from "@/lib/onboarding/jobs";
 import { runDueJobs } from "@/lib/onboarding/runner";
-import { linkCustomerFromPurchase, type PurchaseRefs } from "@/lib/membership/member-access";
+import { findVerifiedUserIdByEmail, linkCustomerFromPurchase, normalizeEmail, type PurchaseRefs } from "@/lib/membership/member-access";
 import { applySubscriptionSnapshot, markSubscriptionRefunded } from "@/lib/membership/subscription-sync";
 import { hasCourseVideoProduct, syncCourseVideoEntitlementFromOrder } from "@/lib/courses/course-webhook-entitlements";
 import { hasLiveTicketProduct, syncLiveTicketFromOrder } from "@/lib/live/live-webhook-tickets";
@@ -504,6 +504,40 @@ async function handleSubscriptionEvent(event: PolarWebhookPayload, db: AppDb, ef
 }
 
 /**
+ * A checkout's metadata identifies the intended buyer. The payer can change their email on Polar,
+ * so also resolve the owner from the settled order and the verified email on the delivery.
+ * Refunds may arrive before order.paid, in which case only the signed customer data is available.
+ */
+async function syncSignedReferral(
+  db: AppDb,
+  order: NonNullable<PolarWebhookPayload["data"]>,
+  paid = order.paid,
+) {
+  const eventOrder = { ...(order as PolarOrderForReferral), paid };
+  if (!order.id || !metadataString(order, "nlb_aff_attr")?.startsWith("v2:")) {
+    return syncReferralOrder(db, eventOrder);
+  }
+  const [stored] = await db
+    .select({ paidAt: orders.paidAt, owner: customers.userId, polarId: customers.polarCustomerId, email: customers.email })
+    .from(orders)
+    .innerJoin(customers, eq(customers.id, orders.customerId))
+    .where(eq(orders.polarOrderId, order.id))
+    .limit(1);
+  const customerId = order.customer_id || order.customer?.id;
+  const email = order.customer?.email || order.customer_email || stored?.email;
+  const owner = email ? await findVerifiedUserIdByEmail(db, email) : null;
+  const idMismatch = customerId && stored?.polarId && stored.polarId !== customerId;
+  const emailMismatch = order.customer?.email && order.customer_email &&
+    normalizeEmail(order.customer.email) !== normalizeEmail(order.customer_email);
+  const ownerMismatch = stored?.owner && stored.owner !== owner;
+  return syncReferralOrder(db, {
+    ...eventOrder,
+    verifiedBuyerId: idMismatch || emailMismatch || ownerMismatch ? null : owner,
+    paid_at: stored?.paidAt?.toISOString() ?? order.modified_at ?? null,
+  });
+}
+
+/**
  * Persist refunds. A full refund of the membership order that paid for the subscription's current
  * period ends that subscription for entitlement (see `markSubscriptionRefunded`). Partial refunds,
  * refunds of an earlier period's order and refunds of a mid-period plan-change charge keep access.
@@ -514,7 +548,7 @@ async function handleOrderRefunded(event: PolarWebhookPayload, db: AppDb, effect
 
   await db.update(orders).set({ status: order.status }).where(eq(orders.polarOrderId, order.id));
   // Reverses referral commission in proportion to the refunded net amount (idempotent, see lib/referrals).
-  await syncReferralOrder(db, order as PolarOrderForReferral);
+  await syncSignedReferral(db, order);
 
   const productId = order.product_id || order.product?.id || "";
   if (order.status !== "refunded" || !order.subscription_id || !MEMBERSHIP_ENTITLEMENT_PRODUCT_IDS.has(productId)) return;
@@ -615,7 +649,7 @@ async function handleOrderCreated(event: PolarWebhookPayload, eventId: string, d
       },
     });
   // Referral commission accrues only from this signed, settled provider order (idempotent per order).
-  await syncReferralOrder(db, { ...(order as PolarOrderForReferral), paid: isPaid });
+  await syncSignedReferral(db, order, isPaid);
   if (!wasAlreadyPaid && isPaid) {
     // One notification per paid order: the delivery intent survives Polar retries and the
     // order.created/order.paid pair. Sent off the response path so Discord never fails the webhook.

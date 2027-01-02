@@ -103,6 +103,16 @@ describe("platform operator MCP tools", () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it.each(["orders", "invoices"])("exports Polar %s through the private commerce route", async kind => {
+    const fetchFn = mockFetch({ data: { rows: [], nextPage: null } });
+    const args = { from: "2026-11-26", to: "2026-12-31", page: 2, limit: 5 };
+    const name = "operator_commerce_export_" + kind;
+    await tool(name).handler(args, toolContextFor(oauth(["mcp:operator"], fetchFn), name, args));
+    expect(call(fetchFn).url.pathname).toBe("/api/v1/operator/commerce/polar/" + kind);
+    expect(Object.fromEntries(call(fetchFn).url.searchParams)).toEqual({ ...args, page: "2", limit: "5" });
+    expect(isPrivateReadTool(name)).toBe(true);
+  });
+
   it("sends the operator session cookie and never the configured API key", async () => {
     const fetchFn = mockFetch({ data: [] });
     await tool("operator_commerce_list_orders").handler({ user_id: "u 1", status: "paid", limit: 10, session_cookie: "better-auth.session_token=abc" }, worker(fetchFn));

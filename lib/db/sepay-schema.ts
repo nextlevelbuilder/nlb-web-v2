@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
 const nowMs = sql`(cast(unixepoch('subsec') * 1000 as integer))`;
@@ -20,6 +20,7 @@ export const sepayOrders = sqliteTable(
   "sepay_orders",
   {
     id: text("id").primaryKey().$defaultFn(() => crypto.randomUUID()),
+    referralQuoteId: text("referral_quote_id"),
     orderCode: text("order_code").notNull().unique(),
     userId: text("user_id").notNull(),
     email: text("email").notNull(),
@@ -39,5 +40,5 @@ export const sepayOrders = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).default(nowMs).$defaultFn(() => new Date()).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).default(nowMs).$defaultFn(() => new Date()).notNull(),
   },
-  (t) => [index("sepay_orders_user_status_idx").on(t.userId, t.status)]
+  (t) => [uniqueIndex("sepay_orders_referral_quote").on(t.referralQuoteId), index("sepay_orders_user_status_idx").on(t.userId, t.status)]
 );

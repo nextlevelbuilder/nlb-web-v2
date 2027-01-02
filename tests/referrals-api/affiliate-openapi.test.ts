@@ -6,6 +6,11 @@ type Operation = { operationId?: string; security?: unknown; tags?: string[]; re
 type Spec = { paths: Record<string, Record<string, Operation>>; components: { schemas: Record<string, unknown> } };
 
 const MEMBER_PATHS = [
+  "/api/v1/affiliates/withdrawals",
+  "/api/v1/affiliates/withdrawals/preview",
+  "/api/v1/affiliates/withdrawals/cancel",
+  "/api/v1/affiliates/sharing",
+  "/api/v1/affiliates/sharing/preview",
   "/api/v1/affiliates/program",
   "/api/v1/affiliates/me",
   "/api/v1/affiliates/preview",
@@ -20,6 +25,8 @@ const MEMBER_PATHS = [
 ];
 
 const OPERATOR_PATHS = [
+  "/api/v1/affiliate-admin/withdrawals",
+  "/api/v1/affiliate-admin/sharing",
   "/api/v1/affiliate-admin/rules",
   "/api/v1/affiliate-admin/rules/preview",
   "/api/v1/affiliate-admin/affiliates",

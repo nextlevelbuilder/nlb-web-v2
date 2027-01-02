@@ -1,5 +1,6 @@
 "use client";
 
+import {QRCodeSVG} from "qrcode.react";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Pause, Pencil, Play, Plus } from "lucide-react";
@@ -14,6 +15,7 @@ import type { AffiliateLinkView } from "./affiliate-types";
 import { useAffiliateErrorMessage } from "./use-affiliate-error";
 
 interface AffiliateLinksPanelProps {
+  sharing?:boolean;
   links: AffiliateLinkView[];
   budgetBps: number;
   currency: string;
@@ -30,8 +32,9 @@ const STATUS_CLASS: Record<string, string> = {
 };
 
 /** The affiliate's links with copy, stats and editing; one form open at a time. */
-export default function AffiliateLinksPanel({ links, budgetBps, currency, examplePriceMinor, maxLinks, readOnly }: AffiliateLinksPanelProps) {
+export default function AffiliateLinksPanel({ sharing, links, budgetBps, currency, examplePriceMinor, maxLinks, readOnly }: AffiliateLinksPanelProps) {
   const t = useTranslations("affiliateAccount.links");
+  const labels = useTranslations("affiliateSharing");
   const locale = useLocale();
   const router = useRouter();
   const errorMessage = useAffiliateErrorMessage();
@@ -63,7 +66,7 @@ export default function AffiliateLinksPanel({ links, budgetBps, currency, exampl
     }
   };
 
-  const formProps = { budgetBps, currency, examplePriceMinor, onDone: done, onCancel: () => setEditing(null) };
+  const formProps = { sharing,budgetBps, currency, examplePriceMinor, onDone: done, onCancel: () => setEditing(null) };
 
   return (
     <div className="space-y-4">
@@ -84,7 +87,7 @@ export default function AffiliateLinksPanel({ links, budgetBps, currency, exampl
       ) : (
         <ul className="space-y-4">
           {links.map((link) => {
-            const clamped = link.discountBps > budgetBps;
+            const clamped = !sharing && link.discountBps > budgetBps;
             return (
               <li key={link.id} className="space-y-4 rounded-sm border border-line bg-surface p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -104,10 +107,11 @@ export default function AffiliateLinksPanel({ links, budgetBps, currency, exampl
                   <AffiliateCopyButton text={link.url} code={link.code} />
                 </div>
 
+                {sharing&&<details><summary className="cursor-pointer text-step-sm">{labels("qr")}</summary><QRCodeSVG value={link.url} title={link.code} size={168} marginSize={4} className="mt-3 max-w-full"/></details>}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
                   {[
-                    { label: t("discount"), value: formatBps(link.discountBps, locale) },
-                    { label: t("commission"), value: formatBps(link.commissionBps, locale) },
+                    ...(!sharing?[{ label: t("discount"), value: formatBps(link.discountBps, locale) },
+                    { label: t("commission"), value: formatBps(link.commissionBps, locale) }]:[]),
                     { label: t("clicks"), value: new Intl.NumberFormat(locale).format(link.clicks) },
                     { label: t("conversions"), value: new Intl.NumberFormat(locale).format(link.conversions) },
                   ].map((item) => (

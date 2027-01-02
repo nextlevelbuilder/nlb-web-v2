@@ -3,6 +3,7 @@
  * `{ error: { code, message } }`). Each call resolves to a tagged result instead of throwing, so
  * components render a localized message for every failure, network errors included.
  */
+import { checkoutFetch } from "@/components/checkout/checkout-fetch";
 import type { LiveUiErrorCode } from "@/lib/live/live-copy";
 import { liveErrorCode } from "./live-ui-helpers";
 
@@ -11,7 +12,8 @@ export type LiveApiResult<T> = { ok: true; data: T } | { ok: false; status: numb
 export async function liveApi<T>(path: string, init: RequestInit & { signal?: AbortSignal } = {}): Promise<LiveApiResult<T>> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    const send = path.endsWith("/checkout") ? checkoutFetch : fetch;
+    response = await send(path, {
       credentials: "same-origin",
       cache: "no-store",
       ...init,
@@ -21,6 +23,7 @@ export async function liveApi<T>(path: string, init: RequestInit & { signal?: Ab
     if ((error as { name?: string })?.name === "AbortError") throw error;
     return { ok: false, status: 0, code: "network" };
   }
+  if (response.status === 204) return { ok: false, status: 204, code: "unknown" };
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) return { ok: false, status: response.status, code: liveErrorCode(response.status, body) };
   const data = (body as { data?: unknown } | null)?.data;

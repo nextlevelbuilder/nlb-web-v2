@@ -82,12 +82,13 @@ export function parseSepayTransfer(body: unknown): SepayTransfer | null {
 
 export async function createSepayOrder(
   db: AppDb,
-  input: { userId: string; email: string; product: SepayProduct; locale: string | null }
+  input: { referralQuoteId?: string; userId: string; email: string; product: SepayProduct; locale: string | null }
 ): Promise<SepayOrder> {
   const [order] = await db
     .insert(sepayOrders)
     .values({
       orderCode: generateOrderCode(),
+      referralQuoteId: input.referralQuoteId,
       userId: input.userId,
       email: input.email.trim().toLowerCase(),
       productKind: input.product.kind,
@@ -188,7 +189,7 @@ export async function fulfillSepayTransfer(
     return { outcome: "paid", order, newlyPaid: false };
   }
 
-  if (Math.round(transfer.transferAmount) !== order.amountVnd) {
+  if (transfer.transferAmount !== order.amountVnd) {
     await db
       .update(sepayOrders)
       .set({ status: "amount_mismatch" satisfies SepayOrderStatus, receivedAmountVnd: Math.round(transfer.transferAmount), updatedAt: now })

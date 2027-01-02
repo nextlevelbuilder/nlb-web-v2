@@ -1,5 +1,6 @@
 'use client';
 
+import { checkoutFetch } from "@/components/checkout/checkout-fetch";
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -424,10 +425,11 @@ export default function StudioBuilderClient({
     setMessage(null);
     try {
       const savedSlug = await persistDraft();
-      const response = await fetch('/api/v1/products/' + encodeURIComponent(savedSlug) + '/submit', {
+      const response = await checkoutFetch('/api/v1/products/' + encodeURIComponent(savedSlug) + '/submit', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isFastTrack: false }),
       });
+      if (response.status === 204) return;
       const data = await response.json();
       if (response.status === 402 && data.checkoutUrl) {
         setMessage({ type: 'success', text: 'Opening secure checkout…' });

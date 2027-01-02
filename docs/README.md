@@ -15,6 +15,7 @@ Docs own the **why** and the **where**. Behaviour lives in code: each page links
 | [builder-league-runbook.md](./builder-league-runbook.md) | Operate the Builder League: moderation, appeals, replays, finalization, renders, privacy requests, pilot, flag, backups, costs |
 | [live-runbook.md](./live-runbook.md) | Launch and operate NLB Live: Zoom secrets, first operators, rounds and events, OpenAPI publishing, retiring the old MCP Worker |
 | [affiliate-program-adr.md](./affiliate-program-adr.md) | Understand the affiliate program: levels and incentive budget, attribution, the commission ledger, payouts, flags and launch gates |
+| [affiliate-sharing.md](./affiliate-sharing.md) | Operate shared commissions, revenue tiers, FX, notifications and partial withdrawals |
 | [courses.md](./courses.md) | Set up or operate paid course videos (Polar + Cloudflare Stream) |
 | [sepay-payments.md](./sepay-payments.md) | Operate VietQR bank-transfer checkout through SePay: flow, prepaid memberships, prices, secrets, rollout |
 | [membership-onboarding.md](./membership-onboarding.md) | Operate post-checkout onboarding: tier rules, Discord/Telegram access, jobs and cron, secrets, backfill, rollback |
@@ -27,5 +28,6 @@ Docs own the **why** and the **where**. Behaviour lives in code: each page links
 Other authority surfaces:
 - Root [`README.md`](../README.md): product overview, stack and public toolkit links.
 - [`scripts/migrate/README.md`](../scripts/migrate/README.md): migration commands.
+- [`/openapi.json`](https://nextlevelbuilder.io/openapi.json) lists all HTTP API routes, including site integrations and feature-gated operations. See [Polar exports](toolkits/mcp.md#polar-exports) for the administrator workflow.
 - `/api/openapi.json` (built by [`lib/openapi.ts`](../lib/openapi.ts)): the REST contract, rendered at `/api-docs`.
 - `plans/`: plans and reports. They are dated records, not current authority.

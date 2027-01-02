@@ -69,7 +69,7 @@ export function commissionMinor(netMinor: number, commissionBps: number): number
 export function reversalTarget(commission: number, netMinor: number, refundedNetMinor: number): number {
   if (commission <= 0 || refundedNetMinor <= 0) return 0;
   if (netMinor <= 0 || refundedNetMinor >= netMinor) return commission;
-  return Math.min(commission, Math.ceil((commission * refundedNetMinor) / netMinor));
+  return Math.min(commission, Number((BigInt(commission) * BigInt(refundedNetMinor) + BigInt(netMinor - 1)) / BigInt(netMinor)));
 }
 
 export interface IncentivePreview {

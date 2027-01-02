@@ -1,5 +1,6 @@
 "use client";
 
+import { checkoutFetch } from "@/components/checkout/checkout-fetch";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Copy, Landmark, Loader2 } from "lucide-react";
@@ -35,12 +36,16 @@ export function BankTransferClient({ locale, sku, courseVideoSlug, orderCode }: 
       try {
         const res = orderCode
           ? await fetch(`/api/checkout/sepay/${encodeURIComponent(orderCode)}`, { credentials: "same-origin" })
-          : await fetch("/api/checkout/sepay", {
+          : await checkoutFetch("/api/checkout/sepay", {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ ...(sku ? { sku } : { courseVideoSlug }), locale }),
             });
+        if (res.status === 204) {
+          window.location.assign(localizedPath(courseVideoSlug ? '/courses/' + encodeURIComponent(courseVideoSlug) : '/', locale));
+          return;
+        }
         if (res.status === 401) return setState({ kind: "signin" });
         if (res.status === 404 || res.status === 400) return setState({ kind: "unavailable" });
         if (!res.ok) throw new Error(`status ${res.status}`);

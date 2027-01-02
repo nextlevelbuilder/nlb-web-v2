@@ -1,5 +1,6 @@
 'use client';
 
+import { checkoutFetch } from "@/components/checkout/checkout-fetch";
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -28,11 +29,12 @@ export default function MembershipUpgradeButton({ productId }: { productId: stri
   const [state, setState] = useState<UpgradeState>('idle');
 
   const checkoutFallback = async () => {
-    const response = await fetch('/api/checkout', {
+    const response = await checkoutFetch('/api/checkout', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ productId, locale }),
     });
+    if (response.status === 204) return setState('idle');
     const data = (await response.json().catch(() => ({}))) as { url?: string };
     if (!response.ok || !data.url) throw new Error('checkout_failed');
     window.location.href = data.url;

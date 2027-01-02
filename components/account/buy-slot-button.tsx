@@ -1,17 +1,18 @@
 'use client';
 
+import { checkoutFetch } from "@/components/checkout/checkout-fetch";
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Loader2, Sparkles, AlertCircle } from 'lucide-react';
-import { PRODUCT_IDS } from '@/lib/polar';
 import { useTranslations } from 'next-intl';
 
 export interface BuySlotButtonProps {
+  productId: string;
   userEmail?: string;
   className?: string;
 }
 
-export default function BuySlotButton({ userEmail, className = '' }: BuySlotButtonProps) {
+export default function BuySlotButton({ productId, userEmail, className = '' }: BuySlotButtonProps) {
   const t = useTranslations('account');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -21,14 +22,15 @@ export default function BuySlotButton({ userEmail, className = '' }: BuySlotButt
     setError(null);
 
     try {
-      const res = await fetch('/api/checkout', {
+      const res = await checkoutFetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          productId: PRODUCT_IDS.PUBLISHING_TOOLKIT_EARLY_BIRD,
+          productId,
           customerEmail: userEmail,
         }),
       });
+      if (res.status === 204) return setLoading(false);
 
       const data = await res.json();
       if (!res.ok) {

@@ -1,3 +1,4 @@
+import { polarOfferMetadata, verifyPolarOffer, type BoundOffer } from "@/lib/referrals/provider-v2";
 import { Polar } from "@polar-sh/sdk";
 import { env } from "./env";
 import { LEGACY_MEMBERSHIP_PRODUCT_IDS } from "./membership/legacy-products";
@@ -149,6 +150,7 @@ export function extractProductIdsFromEvent(event: any): string[] {
 }
 
 export interface CheckoutSessionOptions {
+  offer?: BoundOffer;
   /** Overrides the default success redirect (used for the membership onboarding page). */
   successUrl?: string;
   /** Signed-in NLB user; stored as `metadata.nlb_user_id` and as Polar's external customer id. */
@@ -182,20 +184,23 @@ export async function createCheckoutSession(
         ? `${env.NEXT_PUBLIC_APP_URL}/studio/products/${productSlug}/preview?payment=success&session_id={CHECKOUT_ID}`
         : `${env.NEXT_PUBLIC_APP_URL}/success?session_id={CHECKOUT_ID}`);
 
+    const referral = options.offer ?? options.referral;
     const checkout = await polar.checkouts.create({
       products: [productId],
       successUrl,
       customerEmail,
-      ...(options.referral ? { allowDiscountCodes: false, ...(options.referral.discountId ? { discountId: options.referral.discountId } : {}) } : {}),
+      ...(referral ? { allowDiscountCodes: false, ...(referral.discountId ? { discountId: referral.discountId } : {}) } : {}),
       metadata: {
         ...(productSlug ? { productSlug } : {}),
         ...(options.nlbUserId ? { nlb_user_id: options.nlbUserId } : {}),
         ...(options.locale ? { nlb_locale: options.locale } : {}),
+        ...(options.offer ? polarOfferMetadata(options.offer) : {}),
         ...(options.referral ? { nlb_aff_attr: options.referral.attributionId } : {}),
         productCategory: isPublishingProduct(productId) ? "developer_tooling" : "education_advisory",
         exposureGuaranteed: "false",
       },
     });
+    if (options.offer) verifyPolarOffer(options.offer, checkout);
     console.log("Checkout session created successfully:", {
       checkoutId: checkout.id,
       hasUrl: !!checkout.url,

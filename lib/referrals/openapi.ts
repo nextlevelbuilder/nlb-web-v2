@@ -121,6 +121,18 @@ const memberPaths: Record<string, unknown> = {
       errors: [400, 401, 403, 404, 409, 422],
     }),
   },
+  "/api/v1/affiliates/sharing":{
+    get:member({operationId:"affiliateGetSharing",summary:"My commission sharing and tier history",ok:{description:"Effective split and versions",schema:{type:"object"}},errors:[401,404]}),
+    patch:member({operationId:"affiliateUpdateSharing",summary:"Change or inherit my commission split",parameters:[idempotencyHeader],requestBody:body({oneOf:[object({linkId:str,s:{...bps,type:["integer","null"]},version:int},["s","version"]),object({listed:{type:"boolean"}},["listed"])]}),ok:{description:"Updated split",schema:{type:"object"}},errors:[400,401,403,404,409]}),
+  },
+  "/api/v1/affiliates/sharing/preview":{
+    get:member({operationId:"affiliatePreviewSharing",summary:"Calculate the buyer price and earnings",parameters:[{name:"priceMinor",in:"query",required:true,schema:int},{name:"s",in:"query",required:true,schema:bps}],ok:{description:"Illustrative quote",schema:object({pool:int,baseDiscount:int,shared:int,discount:int,buyerPays:int,commission:int,merchantNet:int})},errors:[400,401,404]})
+  },
+  "/api/v1/affiliate-admin/sharing":{
+    get:operator({operationId:"affiliateAdminGetSharing",summary:"Review sharing policy and pending quotes",ok:{description:"Settings and exceptions",schema:{type:"object"}},errors:[401,403]}),
+    post:operator({operationId:"affiliateAdminProposeSharing",summary:"Propose versioned sharing terms by session",requestBody:body(object({version:int,settings:{type:"object"},reason:str},["version","settings","reason"])),ok:{description:"Review before and after",schema:{type:"object"}},errors:[400,401,403,409]}),
+    patch:operator({operationId:"affiliateAdminConfirmSharing",summary:"Second operator confirms policy by session",requestBody:body(object({id:str},["id"])),ok:{description:"Published version",schema:{type:"object"}},errors:[400,401,403,409]}),
+  },
   "/api/v1/affiliates/preview": {
     get: member({
       operationId: "affiliatePreviewIncentive",
@@ -220,6 +232,7 @@ const memberPaths: Record<string, unknown> = {
     }),
   },
   "/api/v1/affiliates/payout-method": {
+    delete: member({ operationId: "affiliateDisablePayoutMethod", summary: "Deactivate a payout method after recent sign-in", security: SESSION_AUTH, ok: {description:"Deactivated",schema:{type:"null"}},errors:[401,403,404,409] }),
     get: member({
       operationId: "affiliateGetPayoutMethod",
       summary: "My payout method (masked)",
@@ -536,7 +549,45 @@ const operatorPaths: Record<string, unknown> = {
   },
 };
 
-export const affiliatePaths: Record<string, unknown> = { ...memberPaths, ...operatorPaths };
+const withdrawalKey = [{ ...idempotencyHeader, required: true }];
+const withdrawalResult = { description: "Withdrawal ID", schema: object({ id: str }, ["id"]) };
+const withdrawalErrors = [400, 401, 403, 404, 409, 422];
+const withdrawalQuery = ["status", "cursor", "month", "id", "receipt"].map(name => ({ name, in: "query", schema: str }));
+const withdrawalPageResult = {
+  description: "A page of requests. Filter by id to include allocations and status history. Use format=csv for up to 1000 rows, receipt=id for a session-only attachment.",
+  schema: { type: "object", properties: { items: { type: "array", items: { type: "object", properties: {
+    id: str, status: str, createdAt: int, grossMinor: int, feeMinor: int, taxMinor: int, netMinor: int,
+    payoutCurrency: str, payoutMinor: int, fxRate: int, paidAt: nullableInt, reference: nullableStr, allocatedMinor: int,
+  } } }, nextCursor: nullableStr, allocations: { type: "array", items: object({ conversionId: str, amountMinor: int }) },
+  history: { type: "array", items: object({ status: str, at: int }) }, payoutsEnabled: { type: "boolean" } } },
+};
+const withdrawalPaths = {
+  "/api/v1/affiliates/withdrawals/preview": {
+    post: member({ operationId: "affiliatePreviewWithdrawal", summary: "Preview gross, fees, tax, FX and net for ten minutes",
+      requestBody: body(object({ grossMinor: { type: "integer", minimum: 5000, maximum: 1000000000 } }, ["grossMinor"])),
+      ok: { description: "Owner-bound preview", schema: { type: "object", properties: {
+        grossMinor: int, feeMinor: int, taxMinor: int, netMinor: int, payoutMinor: int, payoutCurrency: str,
+        token: str, expiresAt: int, fx: { type: ["object", "null"] },
+      } } }, errors: withdrawalErrors }),
+  },
+  "/api/v1/affiliates/withdrawals": {
+    get: member({ operationId: "affiliateListWithdrawals", summary: "My withdrawal history", parameters: [...withdrawalQuery,limitParam(20,100),formatParam],ok: withdrawalPageResult, errors: withdrawalErrors }),
+    post: member({ operationId: "affiliateCreateWithdrawal",summary: "Reserve a confirmed withdrawal",parameters: withdrawalKey,
+      requestBody: body(object({ token: str }, ["token"])),ok: withdrawalResult,errors: withdrawalErrors }),
+  },
+  "/api/v1/affiliates/withdrawals/cancel": {
+    post: member({ operationId: "affiliateCancelWithdrawal",summary: "Release a pending reservation",parameters: withdrawalKey,
+      requestBody: body(object({ id: str }, ["id"])),ok: withdrawalResult,errors: withdrawalErrors }),
+  },
+  "/api/v1/affiliate-admin/withdrawals": {
+    get: operator({ operationId: "affiliateAdminListWithdrawals",summary: "Withdrawal queue and reconciliation",parameters:[...withdrawalQuery,limitParam(20,100),formatParam],ok: withdrawalPageResult,errors: withdrawalErrors }),
+    post: operator({ operationId: "affiliateAdminTransitionWithdrawal",summary: "Session-only review or confirmation against transfer evidence",
+      parameters:withdrawalKey,requestBody:body(object({id:str,action:{type:"string",enum:["reject","timeout","failed","complete"]},reason:str,reference:str,paidAt:time,currency:str,amountMinor:int,proof:{type:"string",format:"byte",description:"A redacted PDF or PNG receipt. Required to complete."}},["id","action","reason"])),
+      ok: withdrawalResult,errors: withdrawalErrors }),
+  },
+};
+
+export const affiliatePaths: Record<string, unknown> = { ...withdrawalPaths, ...memberPaths, ...operatorPaths };
 
 const level = object({ key: str, minCustomers: int, ordinaryBudgetBps: bps, memberBudgetBps: bps }, ["key", "minCustomers", "ordinaryBudgetBps", "memberBudgetBps"]);
 const balances = { pendingMinor: int, heldMinor: int, availableMinor: int, payout_lockedMinor: int, paidMinor: int };

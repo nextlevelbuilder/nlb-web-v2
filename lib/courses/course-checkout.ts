@@ -1,3 +1,4 @@
+import { polarOfferMetadata, verifyPolarOffer, type BoundOffer } from "@/lib/referrals/provider-v2";
 import type { Polar } from "@polar-sh/sdk";
 import { env } from "@/lib/env";
 import { localizedPath } from "@/lib/seo";
@@ -28,7 +29,8 @@ export async function createCourseVideoCheckout(
   video: CourseVideoRow,
   buyer: CourseCheckoutBuyer,
   client: CoursePolarCheckoutsClient,
-  locale?: "en" | "vi"
+  locale?: "en" | "vi",
+  offer?: BoundOffer | null
 ): Promise<{ url: string }> {
   if (video.status !== "published" || !video.polarProductId) {
     throw new CourseError(404, "video_not_found", "Video not found");
@@ -41,7 +43,9 @@ export async function createCourseVideoCheckout(
       products: [video.polarProductId],
       successUrl,
       customerEmail: buyer.email,
+      ...(offer ? { allowDiscountCodes: false, discountId: offer.discountId ?? undefined } : {}),
       metadata: {
+        ...(offer ? polarOfferMetadata(offer) : {}),
         kind: COURSE_VIDEO_PRODUCT_KIND,
         courseVideoId: video.id,
         userId: buyer.id,
@@ -50,6 +54,7 @@ export async function createCourseVideoCheckout(
         exposureGuaranteed: "false",
       },
     });
+    if (offer) verifyPolarOffer(offer, checkout);
     checkoutUrl = checkout.url;
   } catch (error) {
     const statusCode =

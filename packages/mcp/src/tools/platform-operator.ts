@@ -40,6 +40,17 @@ export function createPlatformOperatorTools(resolveEnv: ResolveToolEnv): McpTool
   );
 
   return [
+    ...(["orders", "invoices"] as const).map((kind) =>
+      commerce(`operator_commerce_export_${kind}`, `Admin only. Export live Polar ${kind} by inclusive Vietnam order dates. Return one page plus an authenticated ZIP download path. Follow nextPage until null. Open the path on the same site in an admin session. Invoice ZIPs include orders and available PDFs.`,
+        schema({
+          from: { type: "string", format: "date", description: "First day (YYYY-MM-DD)" },
+          to: { type: "string", format: "date", description: "Last day (YYYY-MM-DD)" },
+          page: { type: "integer", minimum: 1 },
+          limit: limitProp(20),
+        }, ["from", "to"]),
+        (a) => ({ method: "GET", path: `${OP}/commerce/polar/${kind}`, query: {
+          from: a.from as string, to: a.to as string, page: a.page as number | undefined, limit: a.limit as number | undefined,
+        } }))),
     // --- Commerce (Polar orders stored by the web) ---
     commerce("operator_commerce_list_orders", "List stored Polar orders newest first, optionally of one user or status.",
       schema({ user_id: idProp("Only orders of this user"), status: statusFilter, limit: limitProp() }),

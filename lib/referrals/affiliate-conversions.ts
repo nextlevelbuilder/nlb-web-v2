@@ -1,3 +1,4 @@
+import { settlePolarQuote } from "./quote-v2";
 /**
  * Turns verified Polar orders into commission, and refunds into reversals. Driven by the signed
  * webhook only (never by a browser redirect). Every step is an idempotent "ensure": a retried,
@@ -6,12 +7,12 @@
  */
 import { and, eq, lt, sql, type SQL } from "drizzle-orm";
 import type { AppDb } from "@/lib/db";
-import { affiliateAttributions, affiliateConversions } from "@/lib/db/schema";
+import { affiliateProgramRules, affiliateAttributions, affiliateConversions } from "@/lib/db/schema";
 import { bucketBalanceSql, ledgerInsertSelect, recordLedgerMove, reversedTotalSql } from "./commission-ledger";
 import { AFFILIATE_METADATA_KEY } from "./affiliate-checkout";
 import { evaluateConversionRisk, riskHoldReason } from "./fraud-heuristics";
 import { commissionMinor, reversalTarget } from "./program-math";
-import { getActiveRules } from "./program-rules";
+import { DEFAULT_PROGRAM_RULES } from "./program-rules";
 import { ReferralError, referralNotFound } from "./referral-errors";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -34,6 +35,8 @@ export interface PolarOrderForReferral {
   tax_amount?: number;
   refunded_amount?: number;
   refunded_tax_amount?: number;
+  verifiedBuyerId?: string | null;
+  paid_at?: string | null;
   created_at?: string | null;
   metadata?: Record<string, unknown> | null;
 }
@@ -54,11 +57,29 @@ export type ReferralSyncOutcome = "no_referral" | "ignored" | "not_paid" | "accr
  */
 export async function syncReferralOrder(db: AppDb, order: PolarOrderForReferral, now = new Date()): Promise<ReferralSyncOutcome> {
   const attributionId = typeof order.metadata?.[AFFILIATE_METADATA_KEY] === "string" ? (order.metadata[AFFILIATE_METADATA_KEY] as string) : null;
-  if (!attributionId || !order.id) return "no_referral";
+  if (!order.id) return "no_referral";
+  // A verified refund belongs to the settled provider order even when its metadata
+  // is no longer present. Never reassign that conversion to a new attribution.
+  if(order.status==="refunded" || order.status==="partially_refunded" || int(order.refunded_amount)>0){
+    const settled=await findConversionByOrder(db,order.id);
+    if(settled){
+      await ensureAccrual(db,settled);
+      await syncRefund(db,settled,order,now);
+      return "synced";
+    }
+  }
+  if (!attributionId) return "no_referral";
   if (!FIRST_PAYMENT_REASONS.has(order.billing_reason ?? "")) return "ignored";
 
   let conversion = await findConversionByOrder(db, order.id);
   let outcome: ReferralSyncOutcome = "synced";
+  if (conversion && conversion.attributionId!==attributionId && conversion.attributionId.startsWith("v2:")) return "rejected";
+  if (!conversion && attributionId.startsWith("v2:")) {
+    if (!isSettled(order)) return "not_paid";
+    conversion = await settlePolarQuote(db,attributionId,order,now) ?? await findConversionByOrder(db,order.id);
+    if(!conversion || conversion.attributionId!==attributionId) return "rejected";
+    outcome=conversion.status==="held"?"held":"accrued";
+  }
   if (!conversion) {
     if (!isSettled(order)) return "not_paid";
     const [attribution] = await db.select().from(affiliateAttributions).where(eq(affiliateAttributions.id, attributionId)).limit(1);
@@ -99,7 +120,8 @@ async function createConversion(
   order: PolarOrderForReferral,
   now: Date
 ): Promise<ConversionRow | null> {
-  const { rules } = await getActiveRules(db);
+  const [published] = await db.select().from(affiliateProgramRules).where(eq(affiliateProgramRules.version,attribution.rulesVersion)).limit(1);
+  const rules=published?.rules??DEFAULT_PROGRAM_RULES;
   // A snapshot mismatch wins; otherwise the fraud heuristics may hold it (`risk:<signals>`).
   const holdReason =
     holdReasonFor(attribution, order, rules.currency) ??

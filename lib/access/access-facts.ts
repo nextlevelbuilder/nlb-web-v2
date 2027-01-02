@@ -10,7 +10,7 @@ import { assets, entitlementGrants, entitlements, liveTickets, members, users } 
 export interface SubjectUserFacts {
   emailVerified: boolean;
   banned: boolean;
-  /** Better Auth role; only the Builder League access rule reads it (its admins keep access). */
+  /** Better Auth role; checked again for admin-only operator reads. */
   role: string;
 }
 

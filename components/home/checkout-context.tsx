@@ -1,5 +1,6 @@
 'use client';
 
+import { checkoutFetch } from "@/components/checkout/checkout-fetch";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DEFAULT_BILLING, DEFAULT_PLAN, MEMBERSHIP_PLANS, type BillingCycle, type MembershipPlan } from '@/lib/constants/launch';
 import type { MembershipProductIds } from '@/lib/home/membership-product-ids';
@@ -94,12 +95,19 @@ export function CheckoutProvider({ productIds, seats, bankTransfer = false, chil
     setFailed(false);
     setPending(true);
     try {
-      const response = await fetch('/api/checkout', {
+      const response = await checkoutFetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ productId: productIds[target][billing], ...(referralCode ? { referralCode } : {}) }),
       });
+      if (response.status === 204) return setPending(false);
       const body: unknown = await response.json().catch(() => null);
+      if (response.status === 401 && body && typeof body === 'object' && 'code' in body && body.code === 'referral_login_required') {
+        const path = window.location.pathname;
+        const prefix = /^\/vi(\/|$)/.test(path) ? '/vi' : '';
+        window.location.assign(prefix + '/sign-in?callbackUrl=' + encodeURIComponent(path + window.location.search + '#pricing'));
+        return;
+      }
       const url = body && typeof body === 'object' ? (body as { url?: unknown }).url : undefined;
       if (!response.ok || !isCheckoutUrl(url)) throw new Error(`Checkout failed with status ${response.status}`);
       setReferralAppliedBps(referralAppliedBpsFrom(body));

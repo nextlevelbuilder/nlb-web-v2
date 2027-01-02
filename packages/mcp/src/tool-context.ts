@@ -111,17 +111,25 @@ export const LIVE_OPERATOR_WRITE_TOOLS = [
  */
 export const AFFILIATE_MEMBER_READ_TOOLS = [
   "affiliate_get_me",
+  "affiliate_get_sharing",
+  "affiliate_preview_sharing",
   "affiliate_preview_incentive",
   "affiliate_list_links",
   "affiliate_list_conversions",
   "affiliate_get_commissions",
+  "affiliate_list_withdrawals",
   "affiliate_list_payouts"
 ] as const;
 
 /** Affiliate member writes (mcp:write): owner-only self-service. Payout methods stay session-only on the website. */
 export const AFFILIATE_MEMBER_WRITE_TOOLS = [
+  "affiliate_update_sharing",
+  "affiliate_set_ranking_consent",
   "affiliate_join",
   "affiliate_create_link",
+  "affiliate_create_withdrawal",
+  "affiliate_preview_withdrawal",
+  "affiliate_cancel_withdrawal",
   "affiliate_update_link"
 ] as const;
 
@@ -130,6 +138,7 @@ export const AFFILIATE_MEMBER_WRITE_TOOLS = [
  * affiliate operator grant on every call.
  */
 export const AFFILIATE_OPERATOR_READ_TOOLS = [
+  "affiliate_admin_get_sharing",
   "affiliate_admin_get_rules",
   "affiliate_admin_preview_rules",
   "affiliate_admin_list_affiliates",
@@ -138,6 +147,7 @@ export const AFFILIATE_OPERATOR_READ_TOOLS = [
   "affiliate_admin_list_batches",
   "affiliate_admin_get_batch",
   "affiliate_admin_reconciliation",
+  "affiliate_admin_list_withdrawals",
   "affiliate_admin_list_approvals"
 ] as const;
 
@@ -158,6 +168,8 @@ export const AFFILIATE_OPERATOR_WRITE_TOOLS = [
  * `<domain>:manage` grant on every call, so seeing a tool never implies the caller may use it.
  */
 export const PLATFORM_OPERATOR_READ_TOOLS = [
+  "operator_commerce_export_orders",
+  "operator_commerce_export_invoices",
   "operator_commerce_list_orders",
   "operator_commerce_get_order",
   "operator_commerce_list_subscriptions",
@@ -210,10 +222,12 @@ export const PRIVATE_READ_TOOLS = [
 /** Reads that are public anonymously but forward the caller's identity when present (e.g. admin draft access). */
 export const IDENTITY_AWARE_READ_TOOLS = ["blog_list_posts", "blog_get_post"] as const;
 
+const CHECKOUT_WRITES = ["create_checkout", "create_course_checkout", "create_live_checkout", "create_sepay_checkout", "create_studio_checkout"];
+
 export function requiredToolScope(name: string): McpScope {
   if (["list_api_keys", "create_api_key", "revoke_api_key"].includes(name)) return "mcp:keys";
   if (isOperatorTool(name)) return "mcp:operator";
-  if (["submit_product", "cast_vote", "upload_media", "create_checkout", ...BLOG_WRITE_TOOLS, ...BUILDER_WRITE_TOOLS, ...COURSE_ADMIN_TOOLS, ...AFFILIATE_MEMBER_WRITE_TOOLS].includes(name)) return "mcp:write";
+  if (["submit_product", "cast_vote", "upload_media", ...CHECKOUT_WRITES, ...BLOG_WRITE_TOOLS, ...BUILDER_WRITE_TOOLS, ...COURSE_ADMIN_TOOLS, ...AFFILIATE_MEMBER_WRITE_TOOLS].includes(name)) return "mcp:write";
   return "mcp:read";
 }
 
@@ -222,7 +236,7 @@ export function requiredToolScope(name: string): McpScope {
  * (server.ts MUTATING_TOOLS). Builder League tools also refuse anonymous callers in their handlers.
  */
 export function isMutatingTool(name: string): boolean {
-  return ["submit_product", "cast_vote", "upload_media", "create_checkout", "create_api_key", "revoke_api_key"].includes(name) ||
+  return ["submit_product", "cast_vote", "upload_media", ...CHECKOUT_WRITES, "create_api_key", "revoke_api_key"].includes(name) ||
     (BLOG_WRITE_TOOLS as readonly string[]).includes(name) ||
     (BUILDER_WRITE_TOOLS as readonly string[]).includes(name) ||
     (COURSE_ADMIN_TOOLS as readonly string[]).includes(name) ||

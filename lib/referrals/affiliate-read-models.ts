@@ -1,3 +1,6 @@
+import {leaderboard} from "./sharing-reports";
+import {policy,getSharing} from "./sharing";
+import {isReferralV2Enabled} from "./referral-env";
 /**
  * Read models shared by REST, MCP and the account page. Member views never include another person's
  * identity: a conversion is shown by date, plan and amounts, never by buyer name or email.
@@ -31,7 +34,10 @@ export function programView(version: number, rules: ProgramRules) {
 
 export async function getProgram(db: AppDb) {
   const { version, rules } = await getActiveRules(db);
-  return programView(version, rules);
+  const program=programView(version,rules);
+  if(!isReferralV2Enabled())return program;
+  const {settings,version:sharingVersion}=await policy(db);
+  return {...program,sharing:{leaderboard:await leaderboard(db),version:sharingVersion,tiers:settings.tiers,defaultDiscountBps:2000,products:"all",excluded:settings.products.filter(p=>p.excluded).map(p=>p.productId),repeatPurchases:true,renewals:false}};
 }
 
 export function linkView(link: AffiliateLinkRow, origin: string, budgetBps: number, clicks: number, conversions: number) {
@@ -61,13 +67,18 @@ async function conversionsPerLink(db: AppDb, affiliateId: string): Promise<Map<s
     .from(sql`${affiliateConversions} c join affiliate_attributions a on a.id = c.attribution_id`)
     .where(sql`c.affiliate_id = ${affiliateId} and c.status != 'reversed'`)
     .groupBy(sql`a.link_id`);
-  return new Map(rows.map((row) => [row.linkId, Number(row.count)]));
+  const counts=new Map(rows.map((row) => [row.linkId, Number(row.count)]));
+  const shared=await db.all<{linkId:string,total:number}>(sql`select json_extract(q.snapshot,'$.linkId') linkId,count(*) total from affiliate_conversions c join affiliate_quotes q on q.id=c.attribution_id where c.affiliate_id=${affiliateId} and c.status!='reversed' group by linkId`);
+  for(const row of shared) if(row.linkId)counts.set(row.linkId,(counts.get(row.linkId)??0)+row.total);
+  return counts;
 }
 
 export async function listLinkViews(db: AppDb, affiliate: AffiliateRow, origin: string, now = new Date()) {
   const [links, standing] = await Promise.all([listLinks(db, affiliate.id), affiliateStanding(db, affiliate, now)]);
   const [clicks, conversions] = await Promise.all([clickCounts(db, links.map((link) => link.id)), conversionsPerLink(db, affiliate.id)]);
-  return links.map((link) => linkView(link, origin, standing.budgetBps, clicks.get(link.id) ?? 0, conversions.get(link.id) ?? 0));
+  const sharing=isReferralV2Enabled()?await getSharing(db,affiliate.id):null;
+  return links.map((link) => ({...linkView(link, origin, standing.budgetBps, clicks.get(link.id) ?? 0, conversions.get(link.id) ?? 0),
+    ...(sharing?{sharing:{c:sharing.c,d:sharing.d,s:sharing.links.find(l=>l.linkId===link.id)?.s??sharing.s}}:{})}));
 }
 
 export function getLinkView(db: AppDb, affiliate: AffiliateRow, link: AffiliateLinkRow, origin: string, now = new Date()) {
@@ -81,6 +92,7 @@ export async function affiliateSummary(db: AppDb, affiliate: AffiliateRow, now =
     activePayoutMethod(db, affiliate.id),
   ]);
   return {
+    ...(isReferralV2Enabled()?{sharing:await getSharing(db,affiliate.id)}:{}),
     affiliateId: affiliate.id,
     status: affiliate.status,
     termsVersion: affiliate.termsVersion,

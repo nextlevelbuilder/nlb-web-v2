@@ -1,8 +1,9 @@
+import { prepareReferralOffer, referralFields } from "@/lib/referrals/provider-v2";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { BuilderApiError, enforceUserRateLimit, fail, ok } from "@/lib/builder-league/http";
 import { holdSeat } from "@/lib/live/seats";
-import { createLiveTicketCheckout } from "@/lib/live/live-checkout";
+import { createLiveTicketCheckout, resolveMemberDiscountId } from "@/lib/live/live-checkout";
 import { withLiveErrors } from "@/lib/live/http/live-http-errors";
 import {
   assertLiveEnabled,
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ slug: string }> };
 
-const bodySchema = z.object({ recordingConsent: z.unknown().optional(), locale: z.enum(["en", "vi"]).optional() }).strict();
+const bodySchema = z.object({ ...referralFields, recordingConsent: z.unknown().optional(), locale: z.enum(["en", "vi"]).optional() }).strict();
 
 /**
  * Start a ticket checkout: `authorize()` purchase (signed in, verified, not banned, write scope), hold
@@ -48,6 +49,13 @@ export async function POST(request: Request, { params }: Params) {
     enforceUserRateLimit(userId, "live-checkout");
 
     return withLiveIdempotency(request, db, userId, text, async () => {
+      const decision = event.polarProductId && event.status === "sales_open"
+        ? await prepareReferralOffer(db, request, userId, event.polarProductId, input, {
+            cartKey: event.id,
+            memberDiscountId: await resolveMemberDiscountId(event, userId, db, now),
+          })
+        : { offer: null, response: undefined };
+      if (decision.response) return decision.response;
       const { reservation } = await holdSeat({ eventId: event.id, userId, now, recordingConsent: true }, db);
       const checkout = await createLiveTicketCheckout(
         event,
@@ -55,7 +63,7 @@ export async function POST(request: Request, { params }: Params) {
         reservation,
         await getLivePolarClient(),
         input.locale,
-        { db, now }
+        { db, now, offer: decision.offer }
       );
       return ok({ url: checkout.url, reservationExpiresAt: reservation.expiresAt });
     });
