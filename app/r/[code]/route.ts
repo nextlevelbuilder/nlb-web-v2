@@ -11,7 +11,8 @@ import { hashVisitor, isValidVisitorId, VISITOR_COOKIE } from "@/lib/builder-lea
 import { findActiveLinkByCode, recordLinkClick } from "@/lib/referrals/affiliate-links";
 import { AFFILIATE_COOKIE, formatAffiliateCookie } from "@/lib/referrals/affiliate-checkout";
 import { getActiveRules } from "@/lib/referrals/program-rules";
-import { isAffiliatesEnabled, optedOutOfTracking } from "@/lib/referrals/referral-env";
+import { recordTouch } from "@/lib/referrals/touches";
+import { isReferralV2Enabled, isAffiliatesEnabled, optedOutOfTracking } from "@/lib/referrals/referral-env";
 
 interface RouteParams {
   params: Promise<{ code: string }>;
@@ -33,8 +34,15 @@ export async function GET(request: Request, { params }: RouteParams) {
   if (!link) return NextResponse.redirect(new URL("/", origin), { status: 307 });
 
   const now = new Date();
-  const destination = new URL(link.destinationPath, origin);
-  destination.searchParams.set("ref", link.code);
+  const v2 = isReferralV2Enabled();
+  let destination = new URL(link.destinationPath, origin);
+  const next = new URL(request.url).searchParams.get("next");
+  if (v2 && next?.startsWith("/") && !next.startsWith("//")) {
+    const candidate = new URL(next, origin);
+    if(candidate.origin===destination.origin&&!/^\/(api|r|_next)(\/|$)/.test(candidate.pathname)) destination=candidate;
+  }
+  if (!v2 || optedOutOfTracking(request)) destination.searchParams.set("ref", link.code);
+  else destination.searchParams.delete("ref");
   destination.searchParams.set("utm_source", "affiliate");
   destination.searchParams.set("utm_medium", "referral");
   if (link.utmCampaign) destination.searchParams.set("utm_campaign", link.utmCampaign);
@@ -50,6 +58,16 @@ export async function GET(request: Request, { params }: RouteParams) {
   const existing = readCookie(request, VISITOR_COOKIE);
   const visitorId = isValidVisitorId(existing) ? existing : crypto.randomUUID();
   if (visitorId !== existing) response.cookies.set(VISITOR_COOKIE, visitorId, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge });
+  if(v2){
+    const token=await recordTouch(db,request,link,visitorId,now.getTime()).catch(()=>null);
+    if(!token){
+      destination.searchParams.set("ref",link.code);
+      destination.searchParams.set("ref_manual","1");
+      response.headers.set("location",destination.toString());
+    }
+    if(token) response.cookies.set(AFFILIATE_COOKIE,token,{httpOnly:true,secure,sameSite:"lax",path:"/",maxAge:86400});
+    return response;
+  }
   try {
     const hash = hashVisitor(visitorId, link.id, now);
     if (hash) await recordLinkClick(db, link.id, hash, now);

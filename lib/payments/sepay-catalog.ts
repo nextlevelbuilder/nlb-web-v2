@@ -35,9 +35,19 @@ function usdVndRate(): number | null {
   return Number.isFinite(rate) && rate > 0 ? rate : null;
 }
 
-/** USD × rate, rounded to the nearest 1,000 VND (bank transfers in VN rarely carry smaller units). */
+/** Convert decimal catalog prices and rates as integers, rounding once to the nearest 1,000 VND. */
 export function usdToVnd(usd: number, rate: number): number {
-  return Math.round((usd * rate) / 1000) * 1000;
+  const fraction = (value: number) => {
+    if (!Number.isFinite(value) || value < 0 || !/^\d+(\.\d+)?$/.test(String(value))) throw new Error("Invalid SePay price or FX rate");
+    const [whole, decimal = ""] = String(value).split(".");
+    return { numerator: BigInt(whole + decimal), denominator: BigInt(10) ** BigInt(decimal.length) };
+  };
+  const price = fraction(usd);
+  const fx = fraction(rate);
+  const denominator = price.denominator * fx.denominator * BigInt(1000);
+  const rounded = Number((price.numerator * fx.numerator + denominator / BigInt(2)) / denominator * BigInt(1000));
+  if (!Number.isSafeInteger(rounded)) throw new Error("VND amount exceeds supported range");
+  return rounded;
 }
 
 /** Resolve a fixed SKU (memberships, toolkit) to its VND price; null when it is not sold via SePay. */

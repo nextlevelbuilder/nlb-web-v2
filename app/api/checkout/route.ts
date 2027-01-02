@@ -1,3 +1,4 @@
+import { prepareReferralOffer, referralFields } from "@/lib/referrals/provider-v2";
 import { NextResponse } from "next/server";
 import { resolveCaller } from "@/lib/auth-api-key";
 import { MCP_ASSERTION_HEADER } from "@/lib/auth-mcp-delegation";
@@ -12,7 +13,7 @@ import { polar } from "@/lib/polar";
 import { ReferralError } from "@/lib/referrals/referral-errors";
 import { readVisitorId } from "@/lib/referrals/risk-signals";
 import { AFFILIATE_COOKIE, attachCheckoutId, attributeCheckout, type AttributionAttempt } from "@/lib/referrals/affiliate-checkout";
-import { isAffiliatesEnabled } from "@/lib/referrals/referral-env";
+import { isAffiliatesEnabled, isReferralV2Enabled } from "@/lib/referrals/referral-env";
 
 /** Reads one cookie from the request header. */
 function readCookie(request: Request, name: string): string | null {
@@ -47,7 +48,7 @@ const checkoutSchema = z.object({
   productSlug: z.string().optional(),
   locale: z.enum(locales).optional(),
   /** Referral code the buyer brought (`?ref=` or typed). Applies to signed-in buyers only. */
-  referralCode: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{4,32}$/).optional(),
+  ...referralFields,
 });
 
 /** Buyer locale: explicit body field, else the `/vi` prefix of the page that started checkout, else the default. */
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
   let requestBody: any;
 
   try {
-    const delegated = request.headers.has(MCP_ASSERTION_HEADER);
+    const delegated = request.headers.has(MCP_ASSERTION_HEADER) || request.headers.has("x-api-key");
     const caller = delegated ? await resolveCaller(request.headers, undefined, {
       scope: "mcp:write", method: request.method, path: new URL(request.url).pathname,
     }) : null;
@@ -87,7 +88,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     requestBody = await request.json();
-    const { productId, customerEmail, productSlug, locale, referralCode } = checkoutSchema.parse(requestBody);
+    const input = checkoutSchema.parse(requestBody);
+    const { productId, customerEmail, productSlug, locale, referralCode } = input;
 
     if (caller && customerEmail && customerEmail.toLowerCase() !== caller.user.email.toLowerCase()) {
       return NextResponse.json({ error: "Customer email must match the authenticated user" }, { status: 403 });
@@ -116,7 +118,20 @@ export async function POST(request: Request) {
     // session lookup, no cookie read) while the program is disabled.
     const affiliatesOn = isAffiliatesEnabled();
     let referral: AttributionAttempt | null = null;
-    if (affiliatesOn && isMembershipProduct(productId)) {
+    if (isReferralV2Enabled() || input.quoteId) {
+      const buyer = caller?.user ?? await sessionUser(request);
+      if (!buyer && !input.withoutReferral && (input.quoteId || referralCode || input.campaign || readCookie(request, AFFILIATE_COOKIE))) {
+        return NextResponse.json({ error: "Sign in to use the referral offer", code: "referral_login_required" }, { status: 401 });
+      }
+      if (buyer) {
+        const decision = await prepareReferralOffer(getDb(), request, buyer.id, productId, input, { cartKey: productSlug });
+        if (decision.response) return decision.response;
+        if (decision.offer) {
+          options.offer = decision.offer;
+          checkoutEmail = buyer.email ?? undefined;
+        }
+      }
+    } else if (affiliatesOn && isMembershipProduct(productId) && !input.withoutReferral) {
       const buyer = caller ? { id: caller.user.id, email: caller.user.email } : await sessionUser(request);
       const cookieValue = readCookie(request, AFFILIATE_COOKIE);
       if (buyer && (referralCode || cookieValue)) {

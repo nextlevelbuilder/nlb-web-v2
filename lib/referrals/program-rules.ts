@@ -1,3 +1,4 @@
+import { isReferralV2Enabled } from "./referral-env";
 import { desc } from "drizzle-orm";
 import type { AppDb } from "@/lib/db";
 import { affiliateProgramRules } from "@/lib/db/schema";
@@ -59,7 +60,9 @@ export interface ActiveRules {
 /** Latest published rules, or the defaults as version 0 when none were published. */
 export async function getActiveRules(db: AppDb): Promise<ActiveRules> {
   const [row] = await db.select().from(affiliateProgramRules).orderBy(desc(affiliateProgramRules.version)).limit(1);
-  return row ? { version: row.version, rules: row.rules } : { version: 0, rules: DEFAULT_PROGRAM_RULES };
+  const active = row ? { version: row.version, rules: row.rules } : { version: 0, rules: DEFAULT_PROGRAM_RULES };
+  if (!isReferralV2Enabled()) return active;
+  return { ...active, rules: { ...active.rules, termsVersion: "2026-11-02", attributionWindowDays: 1, holdDays: 30, payoutThresholdMinor: 5000 } };
 }
 
 const isBps = (value: unknown, max = BPS): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;

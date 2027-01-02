@@ -12,7 +12,7 @@ export function intlLocale(locale: string): string {
 /** `1469` minor units of `usd` → "$14.69" (en) or "14,69 US$" (vi). */
 export function formatMoney(minor: number, currency: string, locale: string): string {
   const code = /^[a-z]{3}$/i.test(currency) ? currency.toUpperCase() : "USD";
-  return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency: code }).format(minor / 100);
+  return new Intl.NumberFormat(intlLocale(locale), { style: "currency", currency: code }).format(code === "VND" ? minor : minor / 100);
 }
 
 /** `1111` bps → "11.11%"; whole percentages drop the decimals ("20%"). */

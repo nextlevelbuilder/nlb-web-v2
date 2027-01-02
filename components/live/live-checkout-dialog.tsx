@@ -49,6 +49,7 @@ export function LiveCheckoutDialog({ slug, locale, eventTitle, price, recordingN
       setPending(false);
       return;
     }
+    if (result.status === 204) return setPending(false);
     if (result.code === "unauthenticated") {
       window.location.assign(signInHref);
       return;

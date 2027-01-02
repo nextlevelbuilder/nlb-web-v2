@@ -12,6 +12,7 @@ import { useAffiliateErrorMessage } from "./use-affiliate-error";
 
 interface AffiliatePayoutMethodFormProps {
   current: AffiliatePayoutMethodView | null;
+  allowDisable?: boolean;
   /** Formatted PayPal service fee, e.g. "20%". */
   paypalFee: string;
 }
@@ -20,9 +21,10 @@ interface AffiliatePayoutMethodFormProps {
  * Sets the payout method (`PUT /api/v1/affiliates/payout-method`, session only). Stored details are
  * sealed server-side and never sent back, so the form always starts empty and shows only the masked hint.
  */
-export default function AffiliatePayoutMethodForm({ current, paypalFee }: AffiliatePayoutMethodFormProps) {
+export default function AffiliatePayoutMethodForm({ current, paypalFee, allowDisable }: AffiliatePayoutMethodFormProps) {
   const t = useTranslations("affiliateAccount.payoutMethod");
   const errorMessage = useAffiliateErrorMessage();
+  const w = useTranslations("withdrawal");
   const router = useRouter();
   const id = useId();
   const [type, setType] = useState<PayoutMethodType>((current?.type as PayoutMethodType) ?? "paypal");
@@ -152,6 +154,17 @@ export default function AffiliatePayoutMethodForm({ current, paypalFee }: Affili
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" loading={busy}>{t("save")}</Button>
+        {current && allowDisable && <Button type="button" variant="outline" disabled={busy} onClick={async () => {
+          if(!window.confirm(w("disableConfirm")))return;
+          setBusy(true);
+          try {
+            await affiliateRequest("/api/v1/affiliates/payout-method", "DELETE", {});
+            setStatus(null);
+            router.refresh();
+          } catch(error) {
+            setStatus({message:errorMessage(error),error:true});
+          } finally {setBusy(false)}
+        }}>{w("disable")}</Button>}
         {current && <p className="text-step-xs text-ink-3">{t("replaceNote")}</p>}
       </div>
       <p role="status" className={`min-h-0 text-step-sm empty:hidden ${status?.error ? "text-destructive" : "text-success"}`}>

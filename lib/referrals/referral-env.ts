@@ -2,6 +2,8 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 /** Runtime vars the affiliate program reads. All optional: callers fail closed. */
 export type ReferralEnvKey =
+  | "AFFILIATE_SHARING_ENABLED"
+  | "AFFILIATE_NEW_QUOTES_DISABLED"
   | "AFFILIATES_ENABLED"
   | "AFFILIATE_PAYOUTS_ENABLED"
   | "AFFILIATE_EKYC_ENABLED"
@@ -49,4 +51,8 @@ export function isAffiliateEkycEnabled(): boolean {
 /** Browsers that send Global Privacy Control or Do Not Track get no passive attribution or click counting. */
 export function optedOutOfTracking(request: Request): boolean {
   return request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1";
+}
+
+export function isReferralV2Enabled(): boolean {
+  return isAffiliatesEnabled() && getReferralBinding("AFFILIATE_SHARING_ENABLED") === "true";
 }

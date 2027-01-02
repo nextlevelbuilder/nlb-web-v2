@@ -1,3 +1,4 @@
+import { createBuyerCheckoutTools, offerBody, offerProperties } from "./checkout.js";
 import type { ToolContext } from "../tool-context.js";
 import { createAffiliateTools } from "./affiliates.js";
 import { createBlogTools } from "./blog.js";
@@ -225,6 +226,7 @@ export const TOOLS: McpToolDefinition[] = [
           type: "boolean",
           description: "Request fast-track moderation"
         },
+        ...offerProperties,
         pay_only: {
           type: "boolean",
           description: "Generate Polar payment checkout session without immediate review submission"
@@ -328,6 +330,7 @@ export const TOOLS: McpToolDefinition[] = [
           revisionId: typeof revisionId === "string" ? revisionId : undefined,
           submissionNotes: typeof args.notes === "string" ? args.notes : undefined,
           isFastTrack: Boolean(args.is_fast_track),
+          ...offerBody(args),
           payOnly: Boolean(args.pay_only)
         })
       });
@@ -340,6 +343,10 @@ export const TOOLS: McpToolDefinition[] = [
         submitJson = {};
       }
 
+      if (submitResp.status === 409 && submitJson && typeof submitJson === "object" &&
+          "code" in submitJson && ["quote_confirmation_required", "quote_unavailable"].includes(String(submitJson.code))) {
+        return { ...submitJson, slug, continueWith: "create_studio_checkout" };
+      }
       if (submitResp.status === 402) {
         const payData = ProductSubmitPaymentRequiredSchema.parse(submitJson);
         return {
@@ -800,7 +807,7 @@ export const TOOLS: McpToolDefinition[] = [
   // 11. create_checkout
   {
     name: "create_checkout",
-    description: "Create a Polar checkout session for directory publishing slots or memberships.",
+    description: "Create a Polar checkout for publishing slots or memberships. If quote_confirmation_required, show the buyer the quote and wait for their explicit choice before sending quote_id or without_referral.",
     inputSchema: {
       type: "object",
       properties: {
@@ -808,6 +815,7 @@ export const TOOLS: McpToolDefinition[] = [
           type: "string",
           description: "Polar product UUID (obtain from /studio or your platform configuration)"
         },
+        ...offerProperties,
         customer_email: {
           type: "string",
           description: "Customer email address for entitlement delivery"
@@ -829,21 +837,28 @@ export const TOOLS: McpToolDefinition[] = [
       }
 
       const { apiUrl } = resolveToolEnv(args, context);
-
+      const configured = resolveToolEnv({}, context);
+      const apiKey = apiUrl === configured.apiUrl ? configured.apiKey : undefined;
       const resp = await (context?.fetch ?? fetch)(`${apiUrl}/api/checkout`, {
         method: "POST",
         headers: {
+          ...(apiKey ? { "x-api-key": apiKey } : {}),
           "Content-Type": "application/json",
           Accept: "application/json"
         },
         body: JSON.stringify({
           productId: args.product_id,
+          ...offerBody(args),
           customerEmail: typeof args.customer_email === "string" ? args.customer_email : undefined,
           productSlug: typeof args.product_slug === "string" ? args.product_slug : undefined
         }),
         signal: AbortSignal.timeout(15000)
       });
 
+      if (resp.status === 409) {
+        const conflict = await resp.clone().json().catch(() => null) as { code?: string } | null;
+        if (conflict?.code === "quote_confirmation_required" || conflict?.code === "quote_unavailable") return conflict;
+      }
       if (!resp.ok) {
         const text = await resp.text().catch(() => "");
         throw new Error(`Failed to create checkout session (HTTP ${resp.status}): ${text || resp.statusText}`);
@@ -1068,6 +1083,7 @@ export const TOOLS: McpToolDefinition[] = [
   ...createBuilderLeagueTools(resolveToolEnv),
   ...createOnboardingTools(resolveToolEnv),
   ...createCourseTools(resolveToolEnv),
+  ...createBuyerCheckoutTools(resolveToolEnv),
   ...createLiveOperatorTools(resolveToolEnv),
   ...createPlatformOperatorTools(resolveToolEnv),
   ...createAffiliateTools(resolveToolEnv)

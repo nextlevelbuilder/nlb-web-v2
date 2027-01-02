@@ -15,7 +15,7 @@ export class AffiliateApiError extends Error {
   }
 }
 
-type Method = "POST" | "PATCH" | "PUT";
+type Method = "DELETE" | "POST" | "PATCH" | "PUT";
 
 export async function affiliateRequest<T = unknown>(path: string, method: Method, body: unknown): Promise<T> {
   if (!path.startsWith("/api/v1/affiliates")) throw new AffiliateApiError(0, "invalid_path", "Unexpected affiliate API path");
@@ -53,6 +53,7 @@ export const KNOWN_ERROR_CODES = [
   "invalid_transition",
   "invalid_input",
   "session_required",
+  "reauth_required",
   "not_found",
   "rate_limited",
   "network_error",

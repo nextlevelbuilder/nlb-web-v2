@@ -1,5 +1,6 @@
 'use client';
 
+import { useOfferQuery } from './checkout-fetch';
 import { useId } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Loader2 } from 'lucide-react';
@@ -21,6 +22,7 @@ export default function CheckoutConfirmPanel({ plan, source }: { plan: Membershi
   const { billing, agreed, pending, source: activeSource, isAvailable, startCheckout, referralCode, referralAppliedBps, bankTransfer } = useCheckout();
   const locale = useLocale();
   const hintId = useId();
+  const offer = useOfferQuery();
   const price = MEMBERSHIP_PRICES[plan][billing];
   const saving = MEMBERSHIP_PRICES[plan].quarterly.amount * 4 - MEMBERSHIP_PRICES[plan].annual.amount;
   const busy = pending && activeSource === source;
@@ -70,7 +72,7 @@ export default function CheckoutConfirmPanel({ plan, source }: { plan: Membershi
             className={`btn btn-ghost w-full${!agreed || !isAvailable(plan) ? ' pointer-events-none opacity-50' : ''}`}
             aria-disabled={!agreed || !isAvailable(plan)}
             tabIndex={!agreed || !isAvailable(plan) ? -1 : undefined}
-            href={`${localizedPath('/checkout/bank-transfer', locale)}?sku=${plan}_${billing}`}
+            href={`${localizedPath('/checkout/bank-transfer', locale)}?sku=${plan}_${billing}${offer ? '&' + offer : ''}`}
           >
             {t('checkout.bankTransfer')}
           </a>

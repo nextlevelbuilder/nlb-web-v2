@@ -1,5 +1,6 @@
 'use client';
 
+import { checkoutFetch } from "@/components/checkout/checkout-fetch";
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Send, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
@@ -36,11 +37,12 @@ export default function PreviewPublishButton({
     setSuccess(null);
 
     try {
-      const res = await fetch(`/api/v1/products/${slug}/submit`, {
+      const res = await checkoutFetch(`/api/v1/products/${slug}/submit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isFastTrack: false }),
       });
+      if (res.status === 204) return;
 
       const data = await res.json();
 

@@ -83,3 +83,12 @@ export function paidOrder(input: {
     metadata: { nlb_aff_attr: input.attributionId, nlb_user_id: input.buyerUserId },
   };
 }
+
+export async function seedSharingAffiliateWithLink(){
+ const seeded=await seedAffiliateWithLink(0);
+ const db=getDb();
+ const {sql}=await import("drizzle-orm");
+ await db.run(sql`update affiliates set terms_version='2026-11-02' where id=${seeded.affiliate.id}`);
+ await db.run(sql`insert into sepay_orders(id,order_code,user_id,email,product_kind,product_ref,product_name,amount_vnd,status) values(${crypto.randomUUID()},${crypto.randomUUID()},${seeded.user.id},${seeded.user.email},'membership','test','Test',25000,'paid')`);
+ return seeded;
+}

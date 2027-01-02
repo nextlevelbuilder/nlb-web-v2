@@ -1,3 +1,4 @@
+import { referralFields, referralCheckoutConflict } from "./referrals/checkout-fields";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { z } from "zod";
 import { TrafficEventSchema } from "@nextlevelbuilder/contracts";
@@ -64,16 +65,17 @@ const bodies: Record<string, z.ZodTypeAny> = {
   "post /api/chat/leads": chatLeadSchema,
   "post /api/checkout": z.object({
     productId: z.string(), customerEmail: z.string().email().optional(), productSlug: z.string().optional(),
-    locale: z.enum(["en", "vi"]).optional(), referralCode: z.string().optional(),
+    locale: z.enum(["en", "vi"]).optional(), ...referralFields,
   }),
   "post /api/checkout/sepay": z.object({
+    ...referralFields,
     sku: z.enum(["premium_quarterly", "premium_annual", "vip_quarterly", "vip_annual", "publishing_toolkit"]).optional(),
     courseVideoSlug: z.string().optional(), locale: z.enum(["en", "vi"]).optional(),
   }).describe("Pass exactly one of sku or courseVideoSlug"),
   "post /api/courses/uploads": createCourseUploadSchema,
   "post /api/courses/videos": createCourseVideoSchema,
   "patch /api/courses/videos/{slug}": updateCourseVideoSchema,
-  "post /api/courses/videos/{slug}/checkout": courseCheckoutSchema,
+  "post /api/courses/videos/{slug}/checkout": courseCheckoutSchema.extend(referralFields),
   "put /api/courses/videos/{slug}/transcript": putTranscriptSchema,
   "post /api/onboarding/profile": onboardingProfileSchema,
   "post /api/traffic": TrafficEventSchema,
@@ -93,6 +95,7 @@ for (const [method, path, summary, access] of siteRoutes) {
     ...(body ? { requestBody: { content: { "application/json": { schema: zodToJsonSchema(body, { $refStrategy: "none" }) } } } } : {}),
     responses: {
       default: { description: summary },
+      ...(method === "post" && path.includes("/checkout") ? { "409": referralCheckoutConflict } : {}),
       ...(session ? { "401": { description: "Sign in required" }, "403": { description: "Permission or entitlement required" } } : {}),
       ...(body ? { "400": { description: "Invalid input" } } : {}),
     },

@@ -1,3 +1,4 @@
+import { prepareReferralOffer, referralFields } from "@/lib/referrals/provider-v2";
 import { NextResponse } from "next/server";
 import { resolveCaller } from "@/lib/auth-api-key";
 import { getDb } from "@/lib/db";
@@ -13,6 +14,7 @@ interface RouteParams {
 }
 
 const SubmitBodySchema = z.object({
+  ...referralFields,
   revisionId: z.string().uuid().optional(),
   submissionNotes: z.string().max(500).optional(),
   isFastTrack: z.boolean().optional(),
@@ -133,17 +135,17 @@ export async function POST(request: Request, { params }: RouteParams) {
     }
     // 5. If not paid or payOnly requested, return Polar checkout session (HTTP 402)
     if (!isPaid || validated.payOnly) {
-      const checkout = await createCheckoutSession(
-        targetPolarProductId,
-        user.email,
-        slug
-      );
+      const decision = await prepareReferralOffer(db, request, user.id, targetPolarProductId, validated, { cartKey: slug });
+      if (decision.response) return decision.response;
+      const checkout = decision.offer
+        ? await createCheckoutSession(targetPolarProductId, user.email, slug, { offer: decision.offer })
+        : await createCheckoutSession(targetPolarProductId, user.email, slug);
       return NextResponse.json(
         {
           error: "Payment required: Please complete Polar checkout to activate your Studio publishing workspace / submission.",
           requiresPayment: true,
           checkoutUrl: checkout.url,
-          amount: earlyBird.isEarlyBird ? "$24.50" : "$49.00",
+          amount: decision.offer ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(decision.offer.buyerPays / 100) : earlyBird.isEarlyBird ? "$24.50" : "$49.00",
           isEarlyBird: earlyBird.isEarlyBird,
           slotNumber: earlyBird.slotNumber,
         },

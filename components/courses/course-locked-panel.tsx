@@ -1,5 +1,6 @@
 "use client";
 
+import { checkoutFetch, useOfferQuery } from "@/components/checkout/checkout-fetch";
 import { useState } from "react";
 import Link from "next/link";
 import { Crown, Lock, ShoppingCart } from "lucide-react";
@@ -23,19 +24,21 @@ export function CourseLockedPanel({ slug, priceCents, currency, locale, signedIn
   const price = formatCoursePrice(priceCents, currency, locale);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const videoPath = localizedPath(`/courses/${slug}`, locale);
+  const offer = useOfferQuery();
+  const videoPath = localizedPath(`/courses/${slug}`, locale) + (offer ? "?" + offer : "");
   const signInHref = `${localizedPath("/sign-in", locale)}?callbackUrl=${encodeURIComponent(videoPath)}`;
 
   async function startCheckout() {
     setPending(true);
     setError(null);
     try {
-      const res = await fetch(`/api/courses/videos/${encodeURIComponent(slug)}/checkout`, {
+      const res = await checkoutFetch(`/api/courses/videos/${encodeURIComponent(slug)}/checkout`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ locale: toCoursesLocale(locale) }),
       });
+      if (res.status === 204) return setPending(false);
       if (res.status === 401) {
         window.location.assign(signInHref);
         return;
@@ -71,7 +74,7 @@ export function CourseLockedPanel({ slug, priceCents, currency, locale, signedIn
                 {copy.buyButton(price)}
               </button>
               {bankTransfer && (
-                <Link className="btn btn-ghost btn-sm" href={`${localizedPath("/checkout/bank-transfer", locale)}?course=${encodeURIComponent(slug)}`}>
+                <Link className="btn btn-ghost btn-sm" href={`${localizedPath("/checkout/bank-transfer", locale)}?course=${encodeURIComponent(slug)}${offer ? "&" + offer : ""}`}>
                   {copy.bankTransferButton}
                 </Link>
               )}

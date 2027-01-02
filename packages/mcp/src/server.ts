@@ -33,6 +33,8 @@ const DESTRUCTIVE_TOOLS: ReadonlySet<string> = new Set([
   "live_admin_refund_ticket",
   "live_admin_override_round_winner",
   // Archiving a link (status archived) is permanent; a cancelled payout batch cannot be reopened.
+  "affiliate_create_withdrawal",
+  "affiliate_cancel_withdrawal",
   "affiliate_update_link",
   "affiliate_admin_cancel_batch",
   "operator_commerce_refund_order"

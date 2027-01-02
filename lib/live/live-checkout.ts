@@ -1,3 +1,4 @@
+import { polarOfferMetadata, verifyPolarOffer, type BoundOffer } from "@/lib/referrals/provider-v2";
 import { and, eq } from "drizzle-orm";
 import type { Polar } from "@polar-sh/sdk";
 import type { AppDb } from "@/lib/db";
@@ -20,6 +21,7 @@ export interface LiveCheckoutBuyer {
 }
 
 export interface LiveCheckoutDeps {
+  offer?: BoundOffer | null;
   db: AppDb;
   now?: Date;
 }
@@ -74,7 +76,8 @@ export async function createLiveTicketCheckout(
   if (!reservation.recordingConsentAt) throw new LiveRecordingConsentRequiredError();
   if (!buyer.email) throw new LiveError(400, "invalid_input", "Buyer email is required");
 
-  const discountId = await resolveMemberDiscountId(event, buyer.id, deps.db, now);
+  const { offer } = deps;
+  const discountId = offer ? offer.discountId : await resolveMemberDiscountId(event, buyer.id, deps.db, now);
   const successUrl = `${env.NEXT_PUBLIC_APP_URL}${liveEventPath(event.slug, locale)}?payment=success&session_id={CHECKOUT_ID}`;
 
   let checkout: { id: string; url: string } | undefined;
@@ -84,7 +87,9 @@ export async function createLiveTicketCheckout(
       successUrl,
       customerEmail: buyer.email,
       ...(discountId ? { discountId } : {}),
+      ...(offer ? { allowDiscountCodes: false } : {}),
       metadata: {
+        ...(offer ? polarOfferMetadata(offer) : {}),
         kind: LIVE_TICKET_PRODUCT_KIND,
         eventId: event.id,
         reservationId: reservation.id,
@@ -92,6 +97,7 @@ export async function createLiveTicketCheckout(
         productSlug: event.slug,
       },
     });
+    if (offer) verifyPolarOffer(offer, created);
     checkout = created.url ? { id: created.id, url: created.url } : undefined;
   } catch (error) {
     const statusCode =

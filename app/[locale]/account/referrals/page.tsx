@@ -1,3 +1,4 @@
+import RankingChoice from "@/components/affiliates/ranking-choice";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -21,7 +22,12 @@ import { MAX_LINKS_PER_AFFILIATE } from "@/lib/referrals/affiliate-links";
 import { affiliateSummary, getProgram, listAffiliatePayouts, listConversions, listLedger, listLinkViews } from "@/lib/referrals/affiliate-read-models";
 import { findAffiliateByUser } from "@/lib/referrals/affiliates";
 import { LEDGER_BUCKETS } from "@/lib/referrals/commission-ledger";
-import { isAffiliatePayoutsEnabled, isAffiliatesEnabled } from "@/lib/referrals/referral-env";
+import WithdrawalRequests from "@/components/affiliates/withdrawal-requests";
+import { SharingOverview, SharingTiers } from "@/components/affiliates/sharing-overview";
+import { SharingEditor } from "@/components/affiliates/sharing-editor";
+import { getSharing } from "@/lib/referrals/sharing";
+import { previewProducts } from "@/lib/referrals/preview-products";
+import { isAffiliatePayoutsEnabled, isAffiliatesEnabled, isReferralV2Enabled } from "@/lib/referrals/referral-env";
 import { siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -53,14 +59,16 @@ async function loadDashboard(userId: string) {
   const db = getDb();
   const [program, affiliate] = await Promise.all([getProgram(db), findAffiliateByUser(db, userId)]);
   if (!affiliate) return { program, enrolled: null };
-  const [summary, links, conversions, ledger, payouts] = await Promise.all([
+  const [summary, links, conversions, ledger, payouts, sharing, products] = await Promise.all([
     affiliateSummary(db, affiliate),
     listLinkViews(db, affiliate, siteUrl()),
     listConversions(db, affiliate.id, 50),
     listLedger(db, affiliate.id, 100),
     listAffiliatePayouts(db, affiliate.id),
+    isReferralV2Enabled() ? getSharing(db,affiliate.id) : null,
+    isReferralV2Enabled() ? previewProducts(db) : [],
   ]);
-  return { program, enrolled: { summary, links, conversions, ledger, payouts } };
+  return { program, enrolled: { summary, links, conversions, ledger, payouts, sharing, products } };
 }
 
 /** Member affiliate dashboard: join, level and budget, balances, links, history, payout method. */
@@ -68,6 +76,7 @@ export default async function AffiliateDashboardPage({ params }: ReferralsPagePr
   if (!isAffiliatesEnabled()) notFound();
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "affiliateAccount" });
+  const labels = await getTranslations({locale, namespace:"affiliateSharing"});
   const tLevels = await getTranslations({ locale, namespace: "affiliates" });
   const session = await loadSession();
 
@@ -126,13 +135,13 @@ export default async function AffiliateDashboardPage({ params }: ReferralsPagePr
                   <Megaphone aria-hidden className="h-5 w-5 shrink-0 text-primary" />
                   {t("join.title")}
                 </h2>
-                <p className="max-w-[62ch] text-step-sm text-ink-2">{t("join.body")}</p>
+                <p className="max-w-[62ch] text-step-sm text-ink-2">{isReferralV2Enabled()?labels("eligibility"):t("join.body")}</p>
               </div>
               <AffiliateEnrollForm termsVersion={data.program.termsVersion} />
             </section>
             <section aria-labelledby="referrals-levels" className="space-y-4">
-              <h2 id="referrals-levels" className="font-display text-step-xl">{tLevels("levels.title")}</h2>
-              <AffiliateLevelTable levels={data.program.levels} locale={locale} />
+              <h2 id="referrals-levels" className="font-display text-step-xl">{isReferralV2Enabled()?labels("levels"):tLevels("levels.title")}</h2>
+              {isReferralV2Enabled()?<SharingTiers locale={locale}/>:<AffiliateLevelTable levels={data.program.levels} locale={locale} />}
             </section>
           </>
         ) : (
@@ -148,8 +157,9 @@ type EnrolledData = NonNullable<DashboardData["enrolled"]> & { program: Dashboar
 
 async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string; data: EnrolledData; payoutsLive: boolean }) {
   const t = await getTranslations({ locale, namespace: "affiliateAccount" });
+  const labels = await getTranslations({locale, namespace:"affiliateSharing"});
   const tLevels = await getTranslations({ locale, namespace: "affiliates" });
-  const { program, summary, links, conversions, ledger, payouts } = data;
+  const { program, summary, links, conversions, ledger, payouts, sharing, products } = data;
   const money = (minor: number) => formatMoney(minor, program.currency, locale);
   const pct = (bps: number) => formatBps(bps, locale);
   const suspended = summary.status !== "active";
@@ -161,7 +171,7 @@ async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string
   const balanceDesc: Record<(typeof LEDGER_BUCKETS)[number], string> = {
     pending: t("balances.pendingDesc", { days: program.holdDays }),
     held: t("balances.heldDesc"),
-    available: t("balances.availableDesc", { threshold: money(program.payoutThresholdMinor) }),
+    available: sharing ? labels("available", {threshold:money(program.payoutThresholdMinor)}) : t("balances.availableDesc", { threshold: money(program.payoutThresholdMinor) }),
     payout_locked: t("balances.payout_lockedDesc"),
     paid: t("balances.paidDesc"),
   };
@@ -171,7 +181,7 @@ async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string
       {suspended && <p role="alert" className="rounded-sm border border-destructive/50 bg-destructive/10 p-4 text-step-sm text-foreground">{t("suspended")}</p>}
       {!payoutsLive && <p role="note" className="rounded-sm border border-line-strong bg-surface p-4 text-step-sm text-ink-2">{t("payoutsNotLive")}</p>}
 
-      <section aria-labelledby="referrals-standing" className="surface-panel space-y-6 p-6 sm:p-8">
+      {sharing ? <section className="surface-panel space-y-4 p-5 sm:p-8"><h2 className="font-display text-step-xl">{t("standing.level")}</h2><SharingOverview locale={locale} sharing={sharing}/></section>:<section aria-labelledby="referrals-standing" className="surface-panel space-y-6 p-6 sm:p-8">
         <h2 id="referrals-standing" className="font-display text-step-xl">{t("standing.title")}</h2>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-2 rounded-sm border border-line bg-canvas-deep p-5">
@@ -207,7 +217,7 @@ async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string
               : t("standing.top")}
           </p>
         </div>
-      </section>
+      </section>}
 
       <section aria-labelledby="referrals-balances" className="space-y-4">
         <h2 id="referrals-balances" className="flex items-center gap-2 font-display text-step-xl">
@@ -218,19 +228,25 @@ async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string
           {LEDGER_BUCKETS.map((bucket) => (
             <div key={bucket} className="space-y-1 rounded-sm border border-line bg-surface p-4">
               <dt className="mono-label text-ink-3">{t(`balances.${bucket}`)}</dt>
-              <dd className={`num-tab font-display text-step-xl ${bucket === "available" ? "text-primary" : "text-foreground"}`}>{money(summary.balances[`${bucket}Minor`])}</dd>
+              <dd className={`num-tab font-display text-step-xl ${bucket === "available" ? "text-primary" : "text-foreground"}`}>{money(bucket==="available"?Math.max(0,summary.balances.availableMinor):summary.balances[`${bucket}Minor`])}</dd>
               <dd className="text-step-xs text-ink-2">{balanceDesc[bucket]}</dd>
             </div>
           ))}
         </dl>
       </section>
 
+      {summary.balances.availableMinor<0&&<p role="status">{labels("debt")} · {money(-summary.balances.availableMinor)}</p>}
+      {sharing && <RankingChoice initial={sharing.listed}/>}
+      {sharing && <a download="commissions.csv" className="link-arrow" href={"/api/v1/affiliates/sharing?format=csv"}>{(await getTranslations({locale,namespace:"sharingAdmin"}))("csv")}</a>}
+      {sharing && !suspended && summary.termsVersion !== program.termsVersion && <section className="surface-panel space-y-4 p-6"><p>{labels("eligibility")}</p><AffiliateEnrollForm termsVersion={program.termsVersion}/></section>}
+      {sharing && !suspended && summary.termsVersion===program.termsVersion && <SharingEditor key={links.map(l=>l.id).join(",")} initial={sharing} links={links} products={products}/>}
       <section aria-labelledby="referrals-links" className="space-y-4">
         <div className="space-y-2">
           <h2 id="referrals-links" className="font-display text-step-xl">{t("links.title")}</h2>
-          <p className="text-step-sm text-ink-2">{t("links.body")}</p>
+          <p className="text-step-sm text-ink-2">{sharing?labels("link"):t("links.body")}</p>
         </div>
         <AffiliateLinksPanel
+          sharing={!!sharing}
           links={links}
           budgetBps={summary.budgetBps}
           currency={program.currency}
@@ -254,7 +270,7 @@ async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string
       <section aria-labelledby="referrals-conversions" className="space-y-4">
         <div className="space-y-2">
           <h2 id="referrals-conversions" className="font-display text-step-xl">{t("conversions.title")}</h2>
-          <p className="text-step-sm text-ink-2">{t("conversions.body")}</p>
+          <p className="text-step-sm text-ink-2">{sharing?labels("orders"):t("conversions.body")}</p>
         </div>
         <AffiliateConversionsTable conversions={conversions} locale={locale} />
       </section>
@@ -267,6 +283,7 @@ async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string
         <AffiliateLedgerTable entries={ledger} locale={locale} />
       </section>
 
+      {sharing && <WithdrawalRequests />}
       <section aria-labelledby="referrals-payouts" className="space-y-4">
         <h2 id="referrals-payouts" className="font-display text-step-xl">{t("payouts.title")}</h2>
         <AffiliatePayoutsTable payouts={payouts} currency={program.currency} locale={locale} />
@@ -277,13 +294,13 @@ async function EnrolledDashboard({ locale, data, payoutsLive }: { locale: string
           <h2 id="referrals-method" className="font-display text-step-xl">{t("payoutMethod.title")}</h2>
           <p className="text-step-sm text-ink-2">{t("payoutMethod.body")}</p>
         </div>
-        <AffiliatePayoutMethodForm current={summary.payoutMethod} paypalFee={pct(program.payoutFees.paypalServiceFeeBps)} />
+        <AffiliatePayoutMethodForm allowDisable={!!sharing} current={summary.payoutMethod} paypalFee={pct(program.payoutFees.paypalServiceFeeBps)} />
       </section>
 
       <section aria-labelledby="referrals-levels" className="space-y-4">
-        <h2 id="referrals-levels" className="font-display text-step-xl">{tLevels("levels.title")}</h2>
-        <AffiliateLevelTable levels={program.levels} locale={locale} currentKey={summary.level} />
-        <p className="text-step-xs text-ink-3">{tLevels("levels.footnote")}</p>
+        <h2 id="referrals-levels" className="font-display text-step-xl">{isReferralV2Enabled()?labels("levels"):tLevels("levels.title")}</h2>
+        {sharing?<SharingTiers locale={locale}/>:<AffiliateLevelTable levels={program.levels} locale={locale} currentKey={summary.level} />}
+        <p className="text-step-xs text-ink-3">{sharing?labels("progress"):tLevels("levels.footnote")}</p>
       </section>
     </>
   );

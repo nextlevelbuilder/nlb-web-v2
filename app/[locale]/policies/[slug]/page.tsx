@@ -1,3 +1,5 @@
+import { sharingAgreement } from "@/content/policies/affiliate-sharing-agreement";
+import { isReferralV2Enabled } from "@/lib/referrals/referral-env";
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { LAUNCH_GATED_POLICY_SLUGS, POLICY_PAGE_SLUGS, getPolicy, toPolicyLocale, type PolicyPageSlug } from '@/content/policies';
@@ -15,14 +17,14 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const policy = isPolicyPublished(slug as PolicyPageSlug) ? getPolicy(slug, locale) : null;
+  const policy = slug === "affiliate-agreement" && isReferralV2Enabled() ? sharingAgreement(toPolicyLocale(locale)) : isPolicyPublished(slug as PolicyPageSlug) ? getPolicy(slug, locale) : null;
   if (!policy) return { title: 'Not Found', robots: { index: false } };
   return pageMetadata({ title: policy.title, description: policy.summary, path: `/policies/${slug}`, locale });
 }
 
 export default async function PolicySlugPage({ params }: Props) {
   const { locale, slug } = await params;
-  const policy = isPolicyPublished(slug as PolicyPageSlug) ? getPolicy(slug, locale) : null;
+  const policy = slug === "affiliate-agreement" && isReferralV2Enabled() ? sharingAgreement(toPolicyLocale(locale)) : isPolicyPublished(slug as PolicyPageSlug) ? getPolicy(slug, locale) : null;
   if (!policy) notFound();
 
   const copy = policyUiCopy[toPolicyLocale(locale)];

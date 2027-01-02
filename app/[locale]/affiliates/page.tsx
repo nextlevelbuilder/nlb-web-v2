@@ -13,7 +13,8 @@ import { MEMBERSHIP_PLAN_NAMES, MEMBERSHIP_PRICES } from "@/lib/constants/launch
 import { getDb } from "@/lib/db";
 import { buildFaqPageJsonLd } from "@/lib/home/home-faq";
 import { getProgram } from "@/lib/referrals/affiliate-read-models";
-import { isAffiliatesEnabled } from "@/lib/referrals/referral-env";
+import { SharingLanding } from "@/components/affiliates/sharing-landing";
+import { isReferralV2Enabled,isAffiliatesEnabled } from "@/lib/referrals/referral-env";
 import { localizedPath, pageMetadata, serializeJsonLd, siteUrl } from "@/lib/seo";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 
@@ -29,6 +30,10 @@ export async function generateMetadata({ params }: AffiliatesPageProps): Promise
   const { locale } = await params;
   if (!isAffiliatesEnabled()) return { title: "Not found", robots: { index: false } };
   const t = await getTranslations({ locale, namespace: "affiliates" });
+  if (isReferralV2Enabled()) {
+    const v = await getTranslations({locale,namespace:"affiliateSharing"});
+    return pageMetadata({title:v("title"),description:v("meta"),path:"/affiliates",locale});
+  }
   return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/affiliates", locale });
 }
 
@@ -37,6 +42,7 @@ export default async function AffiliatesPage({ params }: AffiliatesPageProps) {
   if (!isAffiliatesEnabled()) notFound();
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "affiliates" });
+  if (isReferralV2Enabled()) return <SharingLanding locale={locale}/>;
   const program = await getProgram(getDb());
 
   const money = (minor: number) => formatMoney(minor, program.currency, locale);

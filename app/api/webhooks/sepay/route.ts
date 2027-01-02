@@ -44,6 +44,11 @@ export async function POST(request: Request) {
     if (result.outcome === "amount_mismatch" || result.outcome === "already_paid") {
       console.warn(`SePay transfer ${transfer.id}: ${result.outcome} for order ${result.order?.orderCode}`);
     }
+    // Re-run on a retry of the matching transfer, even if access was already granted.
+    if (result.outcome === "paid" && result.order?.referralQuoteId) {
+      const { syncSepayReferral } = await import("@/lib/referrals/quote-v2");
+      await syncSepayReferral(db, result.order, result.order.referralQuoteId);
+    }
     await completeWebhookEvent(db, eventId);
     if (result.outcome === "paid" && result.order) {
       await notifyPaidOrder(db, result.order);

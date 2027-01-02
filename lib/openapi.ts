@@ -1,3 +1,4 @@
+import { referralCheckoutProperties, referralCheckoutConflict } from "@/lib/referrals/checkout-fields";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import { ProductDocumentSchema } from "@nextlevelbuilder/contracts";
 import { trafficPaths, trafficSchemas } from "@/lib/traffic/openapi";
@@ -334,6 +335,7 @@ export const openApiSpec = {
                     revisionId: { type: "string", format: "uuid" },
                     submissionNotes: { type: "string", maxLength: 500 },
                     isFastTrack: { type: "boolean", default: false },
+                    ...referralCheckoutProperties,
                     payOnly: { type: "boolean", default: false }
                   }
                 }
@@ -346,6 +348,7 @@ export const openApiSpec = {
             "401": { description: "Authentication required" },
             "402": { description: "Payment required; response contains checkoutUrl, amount and requiresPayment. Publication still requires human review." },
             "403": { description: "Organization membership required" },
+            "409": referralCheckoutConflict,
             "404": { description: "Product or revision not found" }
           }
         }

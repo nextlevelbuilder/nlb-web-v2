@@ -1,3 +1,4 @@
+import { isReferralV2Enabled, optedOutOfTracking } from './lib/referrals/referral-env';
 import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
 import { routing } from './i18n/routing';
@@ -27,6 +28,22 @@ export default function middleware(request: NextRequest) {
     const destination = request.nextUrl.clone();
     destination.pathname = `/${routing.defaultLocale}${request.nextUrl.pathname}`;
     return NextResponse.rewrite(destination);
+  }
+  // Route direct partner links through the same consent-aware handler as /r/<code>.
+  // The destination is cleaned before redirecting so a reload cannot refresh attribution.
+  const code = request.nextUrl.searchParams.get('ref')?.toLowerCase();
+  if (request.method === 'GET' && !request.nextUrl.searchParams.has('ref_manual') && code && /^[a-z0-9-]{4,32}$/.test(code) &&
+      !request.headers.has('next-router-prefetch') && request.headers.get('purpose') !== 'prefetch' &&
+      !optedOutOfTracking(request) && isReferralV2Enabled()) {
+    const clean = request.nextUrl.clone();
+    clean.searchParams.delete('ref');
+    const redirect = request.nextUrl.clone();
+    redirect.pathname = '/r/' + code;
+    redirect.search = '';
+    redirect.searchParams.set('next', clean.pathname + clean.search);
+    const result = NextResponse.redirect(redirect, 307);
+    result.headers.set('Cache-Control', 'no-store');
+    return result;
   }
   const response = intlMiddleware(request);
   // next-intl writes its own hreflang `Link` header, so discovery links are appended here rather than

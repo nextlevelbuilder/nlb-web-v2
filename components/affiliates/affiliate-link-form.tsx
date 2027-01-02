@@ -23,6 +23,7 @@ const CUSTOM_DESTINATION = "custom";
 
 interface AffiliateLinkFormProps {
   /** Present when editing; absent when creating. */
+  sharing?:boolean;
   link?: AffiliateLinkView;
   budgetBps: number;
   currency: string;
@@ -36,7 +37,7 @@ interface AffiliateLinkFormProps {
  * Create or edit a link: label, code (create only), landing page, campaign tag, status (edit only) and
  * the buyer discount, bounded by the budget, with the resulting commission previewed as it moves.
  */
-export default function AffiliateLinkForm({ link, budgetBps, currency, examplePriceMinor, onDone, onCancel }: AffiliateLinkFormProps) {
+export default function AffiliateLinkForm({ sharing, link, budgetBps, currency, examplePriceMinor, onDone, onCancel }: AffiliateLinkFormProps) {
   const t = useTranslations("affiliateAccount.form");
   const tLinks = useTranslations("affiliateAccount.links");
   const locale = useLocale();
@@ -72,7 +73,7 @@ export default function AffiliateLinkForm({ link, budgetBps, currency, examplePr
         if (path !== link.destinationPath) patch.destinationPath = path;
         if (utm.trim().toLowerCase() !== (link.utmCampaign ?? "")) patch.utmCampaign = utm.trim().toLowerCase();
         if (status !== link.status) patch.status = status;
-        if (discountBps !== link.discountBps) patch.discountBps = discountBps;
+        if (!sharing && discountBps !== link.discountBps) patch.discountBps = discountBps;
         await affiliateRequest(`/api/v1/affiliates/links/${encodeURIComponent(link.id)}`, "PATCH", patch);
       } else {
         await affiliateRequest("/api/v1/affiliates/links", "POST", {
@@ -170,7 +171,7 @@ export default function AffiliateLinkForm({ link, budgetBps, currency, examplePr
         )}
       </div>
 
-      <div className="space-y-3 rounded-sm border border-line bg-surface p-4">
+      {!sharing&&<div className="space-y-3 rounded-sm border border-line bg-surface p-4">
         <label htmlFor={`${id}-discount`} className={labelClass}>{t("discount", { discount: formatBps(discountBps, locale) })}</label>
         <input
           id={`${id}-discount`}
@@ -197,7 +198,7 @@ export default function AffiliateLinkForm({ link, budgetBps, currency, examplePr
             })}
           </p>
         </div>
-      </div>
+      </div>}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" loading={busy}>{link ? t("save") : t("create")}</Button>

@@ -33,7 +33,8 @@ import BuySlotButton from "@/components/account/buy-slot-button";
 import AccountMembershipSection from "@/components/onboarding/account-membership-section";
 import { PRODUCT_IDS } from "@/lib/polar";
 import { getTranslations } from "next-intl/server";
-import { isAffiliatesEnabled } from "@/lib/referrals/referral-env";
+import { AccountSharingSummary } from "@/components/affiliates/sharing-overview";
+import { isAffiliatesEnabled, isReferralV2Enabled } from "@/lib/referrals/referral-env";
 
 interface AccountPageProps {
   params: Promise<{ locale: string }>;
@@ -202,13 +203,14 @@ export default async function AccountDashboardPage({ params, searchParams }: Acc
           />
 
           {isAffiliatesEnabled() && (
-            <section aria-labelledby="account-affiliates" className="surface-panel flex flex-col items-start justify-between gap-4 p-6 sm:flex-row sm:items-center sm:p-8">
+            <section aria-labelledby="account-affiliates" className="surface-panel space-y-5 p-5 sm:p-8">
+              <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <h2 id="account-affiliates" className="flex items-center gap-3 font-display text-step-xl">
                   <Megaphone aria-hidden className="h-5 w-5 shrink-0 text-primary" />
                   {tAffiliate("entryTitle")}
                 </h2>
-                <p className="mt-2 text-step-sm text-ink-2">{tAffiliate("entryDesc")}</p>
+                {!isReferralV2Enabled() && <p className="mt-2 text-step-sm text-ink-2">{tAffiliate("entryDesc")}</p>}
               </div>
               <Button asChild variant="outline" size="sm" className="shrink-0 gap-2">
                 <Link href="/account/referrals">
@@ -216,6 +218,8 @@ export default async function AccountDashboardPage({ params, searchParams }: Acc
                   <ArrowRight aria-hidden />
                 </Link>
               </Button>
+              </div>
+              {isReferralV2Enabled() && <AccountSharingSummary locale={locale} userId={user.id} />}
             </section>
           )}
 
@@ -228,7 +232,7 @@ export default async function AccountDashboardPage({ params, searchParams }: Acc
                 </h2>
                 <p className="mt-2 text-step-sm text-ink-2">{t("description")}</p>
               </div>
-              <BuySlotButton userEmail={user.email} />
+              <BuySlotButton userEmail={user.email} productId={PRODUCT_IDS.PUBLISHING_TOOLKIT_EARLY_BIRD} />
             </div>
 
             <dl className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-3">

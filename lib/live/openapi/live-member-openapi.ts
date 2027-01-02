@@ -2,6 +2,7 @@
  * OpenAPI paths for the NLB Live member API (`/api/v1/live`), merged additively into lib/openapi.ts.
  * Every route answers 404 while `LIVE_ENABLED` is off.
  */
+import { referralCheckoutProperties, referralCheckoutConflict } from "@/lib/referrals/checkout-fields";
 import { CALLER_AUTH, LIVE_MEMBER_TAG, PUBLIC_AUTH, envelope, errors, json, ref, slugParam } from "./live-openapi-shared";
 
 export const liveMemberPaths: Record<string, unknown> = {
@@ -51,6 +52,7 @@ export const liveMemberPaths: Record<string, unknown> = {
           required: ["recordingConsent"],
           additionalProperties: false,
           properties: {
+            ...referralCheckoutProperties,
             recordingConsent: { type: "boolean", const: true, description: "Buyer accepts that the session is recorded and the replay may be sold later." },
             locale: { type: "string", enum: ["en", "vi"], description: "Locale of the success page." },
           },
@@ -59,7 +61,7 @@ export const liveMemberPaths: Record<string, unknown> = {
       responses: {
         "200": { description: "Checkout created", content: envelope({ type: "object", required: ["url"], properties: { url: { type: "string", format: "uri" }, reservationExpiresAt: { type: "string", format: "date-time" } } }) },
         "400": { description: "`recording_consent_required` or invalid body" },
-        "409": { description: "`sold_out`, `sales_not_open` or `already_ticketed`" },
+        "409": { ...referralCheckoutConflict, description: "`sold_out`, `sales_not_open` or `already_ticketed`. " + referralCheckoutConflict.description },
         "502": { description: "`checkout_failed`: the payment provider refused; the hold expires on its own" },
         ...errors(401, 403, 404, 429),
       },

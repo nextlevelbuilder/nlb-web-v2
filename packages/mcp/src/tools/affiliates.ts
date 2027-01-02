@@ -1,3 +1,4 @@
+import { withdrawalTools } from "./withdrawals.js";
 import { z, type ZodType, type ZodTypeDef } from "zod";
 import {
   AFFILIATE_APPROVAL_STATUSES,
@@ -82,7 +83,7 @@ const UNITS_NOTE = "Money fields end in Minor and are integer minor units (USD c
 const MEMBER_NOTE = "Owner-only: acts on the caller's own affiliate account (OAuth, member API key or NLB_API_KEY). While AFFILIATES_ENABLED is off the API answers 404 and the error has notEnabled: true.";
 const OPERATOR_NOTE = "Finance operator only: OAuth with the mcp:operator scope (offered only to platform operators) or an operator's session cookie; the web checks the affiliate operator grant and audits every call. API keys are refused.";
 
-interface AffiliateCall {
+export interface AffiliateCall {
   method: "GET" | "POST" | "PATCH";
   path: string;
   query?: Record<string, string | number | undefined>;
@@ -280,6 +281,14 @@ export function createAffiliateTools(resolveEnv: ResolveToolEnv): McpToolDefinit
   }
 
   return [
+    define("member","affiliate_set_ranking_consent","Set owner-only public leaderboard display consent. Only opt in after the user explicitly agrees to publish their profile name.",schema("member",{listed:{type:"boolean"}},["listed"]),z.object({listed:z.boolean()}).strict(),body=>({method:"PATCH",path:MEMBER+"/sharing",body})),
+    define("member","affiliate_get_sharing","Read my effective tier, qualified revenue, history and share versions.",schema("member",{}),NoArgs,()=>({method:"GET",path:MEMBER+"/sharing"})),
+    define("operator","affiliate_admin_get_sharing","Review versioned sharing settings, outstanding proposals and missing FX.",schema("operator",{}),NoArgs,()=>({method:"GET",path:ADMIN+"/sharing"})),
+    define("member","affiliate_preview_sharing","Preview giving s basis points of my commission pool to the buyer.",schema("member",{priceMinor:{type:"integer",minimum:1},s:{type:"integer",minimum:0,maximum:10000}},["priceMinor","s"]),
+      z.object({priceMinor:z.number().int().positive().safe(),s:z.number().int().min(0).max(10000)}).strict(),(query)=>({method:"GET",path:MEMBER+"/sharing/preview",query})),
+    define("member","affiliate_update_sharing","Set owner-only account or link split with optimistic version. null restores inheritance, 0 retains the entire pool.",schema("member",{linkId:idProp("Link ID; omit for account"),version:{type:"integer",minimum:0},s:{type:["integer","null"],minimum:0,maximum:10000},idempotency_key:idempotencyProp},["version","s"]),
+      z.object({linkId:z.string().min(1).max(180).optional(),s:z.number().int().min(0).max(10000).nullable(),version:z.number().int().nonnegative(),idempotency_key:idempotencyArg}).strict(),({idempotency_key,...body})=>({method:"PATCH",path:MEMBER+"/sharing",body,idempotencyKey:idempotency_key})),
+    ...withdrawalTools(define, schema),
     // --- Member: reads ---
     define("public", "affiliate_get_program", "Read the public affiliate program: levels with the qualifying customer count and incentive budget for ordinary users and paid members, eligible plans, attribution window, commission hold days, payout threshold and fees, the budget invariant and the current Affiliate Agreement termsVersion. No personal data.",
       schema("public", {}), NoArgs,

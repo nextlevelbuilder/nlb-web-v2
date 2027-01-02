@@ -1,3 +1,6 @@
+import { sql, eq } from "drizzle-orm";
+import { sepayOrders } from "@/lib/db/schema";
+import { syncSepayReferral } from "./quote-v2";
 /**
  * Affiliate housekeeping, run from the `scheduled` handler in worker.ts: commissions whose refund hold
  * has passed move from `pending` to `available`. It rides on the existing hourly trigger, runs whatever
@@ -8,12 +11,29 @@
  * `MATURATION_BATCH_SIZE` conversions per batch), far below D1's limit of 1000 queries per invocation.
  * A larger backlog drains over the following hourly runs.
  */
+import { deliverAffiliateEmail, type AffiliateEmailEnv } from "./affiliate-email";
 import { createDb } from "@/lib/db";
 import { matureDueConversions } from "./affiliate-conversions";
 
 /** The hourly trigger already declared in wrangler.jsonc (`triggers.crons`). */
 export const REFERRAL_CRON = "17 * * * *";
 
-export async function runReferralCron(env: { DB: D1Database }, now = new Date()): Promise<{ matured: number }> {
-  return { matured: await matureDueConversions(createDb(env.DB), now) };
+export async function runReferralCron(env: { DB: D1Database } & AffiliateEmailEnv, now = new Date()): Promise<{ matured: number }> {
+  const db = createDb(env.DB);
+  const matured = await matureDueConversions(db, now);
+  await deliverAffiliateEmail(db, env).catch(() => console.error("Affiliate email worker unavailable"));
+  await db.run(
+    sql`delete from affiliate_touches where id in (select id from affiliate_touches where expires_at<=${now.getTime()} limit 500)`,
+  );
+  const pending = await db.all<{ id: string; order_id: string }>(
+    sql`select id,order_id from affiliate_quotes q where review='missing_fx' and exists(select 1 from affiliate_fx where effective_at<=q.settled_at) order by settled_at limit 25`,
+  );
+  for (const row of pending) {
+    const [order] = await db
+      .select()
+      .from(sepayOrders)
+      .where(eq(sepayOrders.id, row.order_id.slice(6)));
+    if (order) await syncSepayReferral(db, order, row.id);
+  }
+  return { matured };
 }
