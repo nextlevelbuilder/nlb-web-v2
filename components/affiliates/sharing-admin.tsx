@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import SharingJobs from "./sharing-jobs";
 import { Button } from "@/components/ui/button";
 import type { Policy } from "@/lib/referrals/sharing";
 
@@ -91,6 +92,7 @@ export default function SharingAdmin() {
           </div>
         ))}
       </dl>
+      <SharingJobs/>
       <details className="surface-panel p-4">
         <summary className="cursor-pointer">
           {t("reviews")} ({report.reviews.length})

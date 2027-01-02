@@ -182,7 +182,8 @@ export async function setAffiliateStatus(
 
 export async function qualifiesForSharing(db:AppDb,userId:string,invitations:string[]){
  if(invitations.includes(userId))return true;
-    const paid=await db.get(sql`select 1 from orders o join customers c on o.customer_id=c.id where c.user_id=${userId} and o.status in ('paid','completed','partially_refunded') and cast(o.amount as real)>0
-      union all select 1 from sepay_orders where user_id=${userId} and status='paid' and amount_vnd>0 limit 1`);
+    const paid=await db.get(sql`select 1 from orders o join customers c on o.customer_id=c.id where c.user_id=${userId} and o.status in ('paid','completed','partially_refunded') and cast(o.amount as real)>0 and substr(o.polar_order_id,1,6)<>'sepay_'
+      union all select 1 from sepay_orders s where s.user_id=${userId} and s.status='paid' and s.amount_vnd>0
+      and not exists(select 1 from affiliate_conversions c where c.attribution_id=s.referral_quote_id and c.status='reversed') limit 1`);
 return Boolean(paid);
 }

@@ -1,3 +1,6 @@
+import { qualifiesForSharing } from "@/lib/referrals/affiliates";
+import { customers, orders } from "@/lib/db/schema";
+import { proposeRefund, confirmRefund } from "@/lib/referrals/refund-review";
 import { afterEach, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
@@ -147,4 +150,38 @@ it("waits for approved FX, then posts VND exactly once in USD cents", async () =
   await syncSepayReferral(db, order, q.id);
   await syncSepayReferral(db, order, q.id);
   expect((await affiliateBalances(db, affiliate.id)).pending).toBe(1600);
+
+  const [customer] = await db.insert(customers).values({ email: buyer.email, userId: buyer.id }).returning();
+  await db
+    .insert(orders)
+    .values({
+      customerId: customer.id,
+      polarOrderId: "sepay_" + order.orderCode,
+      polarProductId: "course",
+      productName: "Course",
+      amount: String(order.amountVnd),
+      currency: "vnd",
+      status: "paid",
+    });
+  expect(await qualifiesForSharing(db, buyer.id, [])).toBe(true);
+  const conversion = await db.get<{ id: string }>(sql`select id from affiliate_conversions where attribution_id=${q.id}`);
+  const conversionId = conversion!.id;
+  const first = await proposeRefund(db, "one", { conversionId, amountVnd: 900001, ref: "bank-001", reason: "partial return" });
+  const stale = await proposeRefund(db, "one", { conversionId, amountVnd: 900000, ref: "bank-002", reason: "other refund" });
+  expect(first.refundedUsd).toBe(3600);
+  expect(first.reversedUsd).toBe(721);
+  await expect(confirmRefund(db, "one", first.id)).rejects.toMatchObject({ status: 409 });
+  await expect(confirmRefund(db, buyer.id, first.id)).rejects.toThrow();
+  await Promise.allSettled([confirmRefund(db, "two", first.id), confirmRefund(db, "two", first.id)]);
+  await expect(confirmRefund(db, "two", stale.id)).rejects.toThrow();
+  expect((await affiliateBalances(db, affiliate.id)).pending).toBe(879);
+  await db.run(sql`insert into affiliate_fx values('new-rate',28000,2,'test',2)`);
+  await matureConversions(db, new Date(Date.now() + 31 * DAY));
+  const last = await proposeRefund(db, "one", { conversionId, amountVnd: 1099999, ref: "bank-003", reason: "remaining balance" });
+  expect(last.refundedUsd).toBe(8000);
+  await confirmRefund(db, "two", last.id);
+  expect(await qualifiesForSharing(db, buyer.id, [])).toBe(false);
+  expect((await affiliateBalances(db, affiliate.id)).available).toBe(0);
+  expect((await getSharing(db, affiliate.id)).revenueMinor).toBe(0);
+  await expect(proposeRefund(db, "one", { conversionId, amountVnd: 1, ref: "bank-004", reason: "excess" })).rejects.toThrow();
 });

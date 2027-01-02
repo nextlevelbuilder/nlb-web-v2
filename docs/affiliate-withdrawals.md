@@ -26,3 +26,24 @@ All paths use `/api/v1/`. JSON responses use the normal `data` envelope. Require
 Filter the queue by request month (UTC). CSV exports are limited to 1,000 lines, with `X-Next-Cursor` for further pages. Compare each request's gross with allocations and the locked or paid item. Verify net, rate and reference against the redacted evidence and external statement. Investigate review items, missing FX, negative balances and discrepancies before enabling payments. For rollback stop new quotes using the quote switch and leave servicing and refund processing enabled.
 
 Focused checks live in `tests/referrals/withdrawals.test.ts`, `tests/referrals-api/withdrawal-routes.test.ts` and the affiliate OpenAPI and MCP registry tests.
+
+## External refunds
+
+The reviewer must first hold affected commissions and stop any pending transfer. This procedure records a previously completed refund and adjusts referral accounting only. The inbound SePay webhook does not verify outgoing transfers. Check the bank receipt and original transaction independently. Never use this to initiate a refund, alter access or record a new sale.
+
+1. In the finance queue, enter the conversion ID, this refund amount in whole VND, unique bank reference and a short reason with no personal data. Do not paste account information into notes. Use the separate private finance record for evidence.
+2. A different operator verifies the bank evidence and checks previous VND, refunded VND, cumulative USD refund and commission reversal. Both operators need affiliate and commerce management grants via a signed-in session. Neither can be the buyer or referrer. The proposal expires after 15 minutes. Use the approved FX record from the original payment, even if the rate changed since.
+3. Confirmation writes the review, conversion update and append-only reversal in one D1 batch. Stale totals, racing approvals and repeated confirmed references abort the batch. Review frozen allocations, late_refund exceptions and debt before resuming withdrawals. A partial return does not clear existing holds.
+4. The finance-only endpoints are GET, POST and PATCH under `/api/v1/affiliate-admin/bank-refunds`. POST takes `conversionId, amountVnd, ref, reason`, PATCH takes the proposal ID. Reuse the Idempotency-Key for retries. MCP has no authority to declare bank settlements.
+
+## Scheduled work
+
+The management console exposes GET `/api/v1/affiliate-admin/jobs` (affiliate_admin_get_jobs). It reports due commissions, unresolved FX and up to 100 failed notification keys without addresses. POST with Idempotency-Key accepts these named actions for an authenticated affiliate operator.
+
+| Action | MCP | Effect |
+|---|---|---|
+| mature | affiliate_admin_mature_due | Apply normal time and hold checks, up to 1,000 due conversions |
+| fx | affiliate_admin_retry_fx | Retry up to 25 verified bank orders with effective rates, report attempted and resolved counts |
+| email + eventKey | affiliate_admin_requeue_email | Reset one unsent dead-letter job after independently checking non-delivery |
+
+Requeueing does not bypass the production-only sender gate. Never resend a notification with unknown delivery status before checking the provider.

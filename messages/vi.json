@@ -1591,6 +1591,12 @@
     "suggestion3": "Mình muốn nói chuyện với đội ngũ"
   },
   "sharingAdmin": {
+    "jobs": "Tác vụ định kỳ",
+    "mature": "Duyệt hoa hồng đến hạn",
+    "retryFx": "Thử lại quy đổi",
+    "emailWarning": "Xác minh email chưa được nhận trước khi gửi lại. Sổ hoa hồng được giữ nguyên.",
+    "retryEmail": "Xếp hàng gửi lại",
+
     "payoutHours": "Thời gian chi trung bình (giờ)",
     "debt": "Công nợ còn lại",
     "shared": "Đã nhường trước hoàn",
@@ -1642,5 +1648,19 @@
     "orders": "Đơn hàng",
     "hold": "Tạm giữ",
     "release": "Gỡ giữ"
+  },
+  "refundReview": {
+    "title": "Ghi nhận hoàn tiền qua ngân hàng",
+    "info": "Chỉ dùng chứng từ ngân hàng đã xác minh. Thao tác này ghi điều chỉnh và không chuyển tiền. Một nhân viên tài chính khác phải xác nhận trong 15 phút.",
+    "conversionId": "Mã giao dịch giới thiệu",
+    "amountVnd": "Số tiền hoàn lần này (VND)",
+    "ref": "Mã tham chiếu ngân hàng duy nhất",
+    "reason": "Lý do, không ghi thông tin cá nhân",
+    "submit": "Yêu cầu đối soát",
+    "total": "Lũy kế theo cent USD · Đã hoàn {refund} · Hoa hồng đảo {commission}",
+    "confirm": "Tôi đã xác minh khoản hoàn",
+    "failed": "Kiểm tra chứng từ, quyền và trạng thái hiện tại trước khi thử lại.",
+    "proposed": "Đang chờ xác nhận độc lập.",
+    "recorded": "Đã ghi nhận hoàn tiền."
   }
 }

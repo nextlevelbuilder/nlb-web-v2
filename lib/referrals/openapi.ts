@@ -133,6 +133,15 @@ const memberPaths: Record<string, unknown> = {
     post:operator({operationId:"affiliateAdminProposeSharing",summary:"Propose versioned sharing terms by session",requestBody:body(object({version:int,settings:{type:"object"},reason:str},["version","settings","reason"])),ok:{description:"Review before and after",schema:{type:"object"}},errors:[400,401,403,409]}),
     patch:operator({operationId:"affiliateAdminConfirmSharing",summary:"Second operator confirms policy by session",requestBody:body(object({id:str},["id"])),ok:{description:"Published version",schema:{type:"object"}},errors:[400,401,403,409]}),
   },
+  "/api/v1/affiliate-admin/jobs":{
+    get:operator({operationId:"affiliateGetJobs",summary:"Preview due commissions, missing rates and failed emails",ok:{description:"Queue counts and opaque keys",schema:{type:"object"}},errors:[401,403]}),
+    post:operator({operationId:"affiliateRunJob",summary:"Mature due commissions, retry FX or requeue one failed notification",parameters:[{...idempotencyHeader,required:true}],requestBody:body(object({job:{type:"string",enum:["mature","fx","email"]},eventKey:str},["job"])),ok:{description:"Affected items",schema:{type:"object"}},errors:[400,401,403,409]}),
+  },
+  "/api/v1/affiliate-admin/bank-refunds":{
+    get:operator({operationId:"affiliateBankRefundQueue",summary:"Signed-in finance reviewers only",ok:{description:"Pending proposals",schema:{type:"object"}},errors:[401,403]}),
+    post:operator({operationId:"affiliateBankRefundPropose",summary:"Review an external SePay refund with pinned FX",parameters:[idempotencyHeader],requestBody:body(object({conversionId:str,amountVnd:int,ref:str,reason:str},["conversionId","amountVnd","ref","reason"])),ok:{description:"Cumulative reversal preview",schema:{type:"object"}},errors:[400,401,403,404,409]}),
+    patch:operator({operationId:"affiliateBankRefundConfirm",summary:"Second finance operator confirms a recorded external refund",parameters:[idempotencyHeader],requestBody:body(object({id:str},["id"])),ok:{description:"Confirmed refund",schema:{type:"object"}},errors:[400,401,403,404,409]})
+  },
   "/api/v1/affiliates/preview": {
     get: member({
       operationId: "affiliatePreviewIncentive",

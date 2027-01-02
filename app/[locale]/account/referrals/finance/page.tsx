@@ -1,3 +1,4 @@
+import BankRefundReview from "@/components/affiliates/bank-refund-review";
 import { Link } from "@/i18n/navigation";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -20,12 +21,14 @@ export default async function WithdrawalFinance() {
     { db },
   );
   if (!decision.allow) notFound();
+  const finance=await authorize({subject:subjectFromCaller(caller),action:"manage",resource:{kind:"operator",domain:"commerce"}},{db});
   const t = await getTranslations("withdrawal");
   return (
     <main className="wrap space-y-8 py-32">
       <Link className="text-primary underline" href="/account/referrals/manage">{t("manage")}</Link>
       <h1 className="h-section">{t("finance")}</h1>
       <WithdrawalRequests admin />
+      {finance.allow&&<BankRefundReview/>}
     </main>
   );
 }

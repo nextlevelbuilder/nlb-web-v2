@@ -1591,6 +1591,12 @@
     "suggestion3": "I want to talk to the team"
   },
   "sharingAdmin": {
+    "jobs": "Scheduled work",
+    "mature": "Approve eligible commissions",
+    "retryFx": "Retry missing rates",
+    "emailWarning": "Verify non-delivery before retrying. No ledger entries will be changed.",
+    "retryEmail": "Requeue",
+
     "payoutHours": "Average payout time (hours)",
     "debt": "Outstanding debt",
     "shared": "Shared with buyers before refunds",
@@ -1642,5 +1648,19 @@
     "orders": "Orders",
     "hold": "Hold",
     "release": "Release"
+  },
+  "refundReview": {
+    "title": "Record an external bank refund",
+    "info": "Only use a verified bank receipt. This records an adjustment and sends no money. A different finance operator must confirm within 15 minutes.",
+    "conversionId": "Conversion ID",
+    "amountVnd": "Amount returned this time (VND)",
+    "ref": "Unique bank reference",
+    "reason": "Review reason, no personal information",
+    "submit": "Request review",
+    "total": "Cumulative amounts in USD cents · Refund {refund} · Commission reversal {commission}",
+    "confirm": "I verified this refund",
+    "failed": "Check the receipt, operator access and current status before retrying.",
+    "proposed": "Awaiting independent confirmation.",
+    "recorded": "Refund recorded."
   }
 }
